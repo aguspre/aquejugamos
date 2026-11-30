@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { GroupRole, Prisma } from '@prisma/client';
+import { GroupRole, Prisma, UserGameStatus } from '@prisma/client';
 import { prisma } from '../../config/prisma.js';
 import { badRequest, forbidden, notFound } from '../../utils/errors.js';
 import { generateGroupInviteCode } from '../../utils/tokens.js';
@@ -478,7 +478,7 @@ export async function removeGroupMember(
 const GROUP_GAMES_LIMIT = 600;
 
 /**
- * Juegos presentes en la ludoteca de cualquier miembro del grupo (cualquier estado).
+ * Juegos presentes en la ludoteca de cualquier miembro del grupo con estado «tengo» (owned).
  * Sirve para registrar partidas con todo el catálogo disponible del grupo.
  */
 export async function listGroupGames(userId: string, groupId: string) {
@@ -487,7 +487,10 @@ export async function listGroupGames(userId: string, groupId: string) {
   const games = await prisma.game.findMany({
     where: {
       userGames: {
-        some: { user: { groupMemberships: { some: { groupId } } } },
+        some: {
+          status: UserGameStatus.owned,
+          user: { groupMemberships: { some: { groupId } } },
+        },
       },
     },
     select: {
@@ -504,7 +507,10 @@ export async function listGroupGames(userId: string, groupId: string) {
       bggRating: true,
       isExpansion: true,
       userGames: {
-        where: { user: { groupMemberships: { some: { groupId } } } },
+        where: {
+          status: UserGameStatus.owned,
+          user: { groupMemberships: { some: { groupId } } },
+        },
         select: { userId: true },
       },
     },

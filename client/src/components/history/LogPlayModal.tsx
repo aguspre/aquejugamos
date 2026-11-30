@@ -40,7 +40,7 @@ interface PickedGame {
 
 const LOCAL_RESULTS_LIMIT = 40;
 const BGG_AUTO_SEARCH_DELAY_MS = 600;
-const MIN_BGG_QUERY_LENGTH = 3;
+const MIN_BGG_QUERY_LENGTH = 2;
 
 function normalizeText(value: string): string {
   return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -106,6 +106,7 @@ export function LogPlayModal() {
     activeGroup,
     groups,
     allGames,
+    library,
     isLibraryLoading,
     users,
     logPlayModalPrefill,
@@ -169,16 +170,19 @@ export function LogPlayModal() {
     };
   }, [open, effectiveGroupId]);
 
+  // Solo juegos que alguien «tiene» (owned). Sin grupo: tu propia ludoteca.
   const catalog = useMemo<Game[]>(() => {
     const map = new Map<string, Game>();
     for (const g of groupGames) map.set(g.id, g);
-    for (const g of allGames) {
-      if (!map.has(g.id)) map.set(g.id, g);
+    if (!effectiveGroupId) {
+      for (const g of library) {
+        if (g.status === 'owned' && !map.has(g.id)) map.set(g.id, g);
+      }
     }
     return Array.from(map.values()).sort((a, b) =>
       a.name.localeCompare(b.name, 'es'),
     );
-  }, [groupGames, allGames]);
+  }, [groupGames, library, effectiveGroupId]);
 
   const selectableUsers = useMemo<UserSummary[]>(() => {
     const base =
@@ -708,7 +712,7 @@ export function LogPlayModal() {
                     <p className="p-4 text-center text-xs text-ink-muted">
                       {canSearchBgg
                         ? `Ningún juego de ${effectiveGroup ? 'la ludoteca del grupo' : 'tu ludoteca'} coincide con “${trimmedQuery}”.`
-                        : 'No hay juegos cargados todavía. Escribí al menos 3 letras para buscar en BoardGameGeek.'}
+                        : 'No hay juegos cargados todavía. Escribí al menos 2 letras para buscar en BoardGameGeek.'}
                     </p>
                   )}
                 </div>
