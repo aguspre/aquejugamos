@@ -33,6 +33,7 @@ import { useAppState } from "../context/AppStateContext";
 import { useAuth } from "../context/AuthContext";
 import type { Game, GameFilterState, UserGameStatus } from "../types/domain";
 import { DEFAULT_GAME_FILTERS, filterGames } from "../utils/filterGames";
+import { distinctLanguages } from "../utils/gameLanguage";
 
 type SyncPhase = "idle" | "syncing" | "done";
 type SortOption = "name" | "rating" | "weight" | "time";
@@ -186,6 +187,11 @@ export function LibraryPage() {
       Array.from(new Set(library.flatMap((g) => g.mechanics))).sort((a, b) =>
         a.localeCompare(b, "es"),
       ),
+    [library],
+  );
+
+  const availableLanguages = useMemo(
+    () => distinctLanguages(library),
     [library],
   );
 
@@ -717,6 +723,7 @@ export function LibraryPage() {
             value={filters}
             onChange={setFilters}
             availableMechanics={availableMechanics}
+            availableLanguages={availableLanguages}
             resultCount={filteredGames.length}
             totalCount={statusCounts[statusFilter]}
             placeholder="Buscar en tu colección..."

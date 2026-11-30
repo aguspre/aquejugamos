@@ -157,5 +157,7 @@ export interface GameFilterState {
   maxPlayingTime: number | null;
   weightTier: WeightTier | null;
   mechanics: string[];
+  /** Códigos de idioma de la copia; vacío = todos. */
+  languages: string[];
   includeExpansions: boolean;
 }

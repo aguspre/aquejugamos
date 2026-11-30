@@ -7,6 +7,8 @@ export interface BggCollectionItem {
   personalRating: number | null;
   thumbnailUrl: string | null;
   imageUrl: string | null;
+  /** Código de idioma inferido del nombre de la edición/versión (es, en, de, fr, pt, it) o null. */
+  language: string | null;
 }
 
 export interface BggMechanicInfo {

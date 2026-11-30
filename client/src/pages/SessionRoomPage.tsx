@@ -66,6 +66,7 @@ import type {
   SessionStatus,
 } from "../types/domain";
 import { DEFAULT_GAME_FILTERS, filterGames } from "../utils/filterGames";
+import { distinctLanguages } from "../utils/gameLanguage";
 import { formatSessionDate } from "../utils/formatDate";
 import { getSessionShareUrl, RECURRENCE_LABEL } from "../utils/recurrence";
 
@@ -358,6 +359,11 @@ export function SessionRoomPage() {
       Array.from(new Set(sessionPool.flatMap((g) => g.mechanics))).sort(
         (a, b) => a.localeCompare(b, "es"),
       ),
+    [sessionPool],
+  );
+
+  const poolLanguages = useMemo(
+    () => distinctLanguages(sessionPool.flatMap((g) => g.owners)),
     [sessionPool],
   );
 
@@ -2083,6 +2089,7 @@ export function SessionRoomPage() {
             value={poolFilters}
             onChange={setPoolFilters}
             availableMechanics={poolMechanics}
+            availableLanguages={poolLanguages}
             resultCount={filteredPool.length}
             totalCount={
               poolFilters.includeExpansions

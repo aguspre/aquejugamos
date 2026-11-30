@@ -102,6 +102,53 @@ function assertNoBggError(root: XmlNode): void {
   });
 }
 
+const LANGUAGE_PATTERNS: { code: string; pattern: RegExp }[] = [
+  { code: 'es', pattern: /\b(spanish|espa[nñ]ol(a)?|castellano|espanol)\b/i },
+  { code: 'en', pattern: /\benglish\b|\bingl[eé]s\b/i },
+  { code: 'de', pattern: /\b(german|deutsch|alem[aá]n)\b/i },
+  { code: 'fr', pattern: /\b(french|fran[cç]ais|franc[eé]s)\b/i },
+  { code: 'pt', pattern: /\b(portuguese|portugu[eê]s)\b/i },
+  { code: 'it', pattern: /\b(italian|italiano)\b/i },
+];
+
+/**
+ * Infiere el idioma de una copia a partir del texto de su edición (ej. "Spanish edition").
+ * Devuelve null si no hay un único idioma claro: ante la duda no se pre-completa nada.
+ */
+export function inferLanguageFromVersionText(text: string): string | null {
+  const matches = LANGUAGE_PATTERNS.filter(({ pattern }) => pattern.test(text));
+  return matches.length === 1 ? matches[0]!.code : null;
+}
+
+function extractVersionLanguage(item: XmlNode): string | null {
+  const versionNode = item.version as XmlNode | undefined;
+  if (!versionNode) return null;
+
+  const texts: string[] = [];
+  for (const versionItem of asArray(versionNode.item as XmlNode | XmlNode[] | undefined)) {
+    // Solo nombre principal y link de la versión/idioma: ignora editoriales, artistas, etc.
+    const nodes: { node: XmlNode; allowed: string[] }[] = [
+      ...asArray(versionItem.name as XmlNode | XmlNode[] | undefined).map((node) => ({
+        node,
+        allowed: ['primary'],
+      })),
+      ...asArray(versionItem.link as XmlNode | XmlNode[] | undefined).map((node) => ({
+        node,
+        allowed: ['boardgameversion', 'language'],
+      })),
+    ];
+    for (const { node, allowed } of nodes) {
+      const type = node?.['@_type'];
+      const value = node?.['@_value'];
+      if (typeof value === 'string' && (type === undefined || allowed.includes(String(type)))) {
+        texts.push(value);
+      }
+    }
+  }
+
+  return inferLanguageFromVersionText(texts.join(' | '));
+}
+
 export function parseBggCollectionXml(xml: string): BggCollectionItem[] {
   const root = parseXmlRoot(xml);
   const itemsNode = root.items as XmlNode | undefined;
@@ -131,9 +178,15 @@ export function parseBggCollectionXml(xml: string): BggCollectionItem[] {
         personalRating,
         thumbnailUrl: asNonEmptyString(item.thumbnail),
         imageUrl: asNonEmptyString(item.image),
+        language: extractVersionLanguage(item),
       });
-    } else if (existing.personalRating === null && personalRating !== null) {
-      existing.personalRating = personalRating;
+    } else {
+      if (existing.personalRating === null && personalRating !== null) {
+        existing.personalRating = personalRating;
+      }
+      if (existing.language === null) {
+        existing.language = extractVersionLanguage(item);
+      }
     }
   }
 

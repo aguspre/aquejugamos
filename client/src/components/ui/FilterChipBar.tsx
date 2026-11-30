@@ -3,6 +3,7 @@ import {
   ChevronDown,
   Clock,
   Dices,
+  Languages,
   Layers,
   RotateCcw,
   Search,
@@ -13,11 +14,14 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameFilterState, WeightTier } from '../../types/domain';
 import { countActiveFilters, DEFAULT_GAME_FILTERS } from '../../utils/filterGames';
+import { GAME_LANGUAGE_META, isGameLanguage } from '../../utils/gameLanguage';
 
 interface FilterChipBarProps {
   value: GameFilterState;
   onChange: (next: GameFilterState) => void;
   availableMechanics: string[];
+  /** Idiomas presentes en los juegos mostrados; si es vacío no se muestra el filtro. */
+  availableLanguages?: string[];
   resultCount?: number;
   totalCount?: number;
   smartPlayerCount?: number;
@@ -48,6 +52,7 @@ export function FilterChipBar({
   value,
   onChange,
   availableMechanics,
+  availableLanguages = [],
   resultCount,
   totalCount,
   smartPlayerCount,
@@ -85,6 +90,25 @@ export function FilterChipBar({
     if (!q) return availableMechanics;
     return availableMechanics.filter((m) => m.toLowerCase().includes(q));
   }, [availableMechanics, mechanicSearch]);
+
+  // Se mantienen visibles los idiomas ya elegidos aunque dejen de existir en la lista
+  const languageOptions = useMemo(
+    () =>
+      Array.from(new Set([...availableLanguages, ...value.languages])).filter(
+        isGameLanguage,
+      ),
+    [availableLanguages, value.languages],
+  );
+
+  const toggleLanguage = (language: string) => {
+    const exists = value.languages.includes(language);
+    onChange({
+      ...value,
+      languages: exists
+        ? value.languages.filter((l) => l !== language)
+        : [...value.languages, language],
+    });
+  };
 
   const toggleMechanic = (mechanic: string) => {
     const exists = value.mechanics.includes(mechanic);
@@ -373,6 +397,48 @@ export function FilterChipBar({
             );
           })}
         </div>
+
+        {languageOptions.length > 0 && (
+          <>
+            <span
+              className="hidden sm:inline-block h-5 w-px bg-border"
+              aria-hidden="true"
+            />
+
+            {/* Copy language */}
+            <div
+              role="group"
+              aria-label="Idioma de la copia"
+              className="flex items-center gap-1.5 flex-wrap"
+            >
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-ink-subtle mr-0.5">
+                <Languages className="h-3.5 w-3.5" aria-hidden="true" />
+                Idioma
+              </span>
+              {languageOptions.map((code) => {
+                const active = value.languages.includes(code);
+                const meta = GAME_LANGUAGE_META[code as keyof typeof GAME_LANGUAGE_META];
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    aria-pressed={active}
+                    title={meta.label}
+                    aria-label={meta.label}
+                    onClick={() => toggleLanguage(code)}
+                    className={`inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-semibold transition ${
+                      active
+                        ? 'border-forest-600 bg-forest-600 text-white shadow-xs'
+                        : 'border-border bg-canvas/60 text-ink-muted hover:border-border-strong hover:text-ink'
+                    }`}
+                  >
+                    {meta.short}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
       </div>
 
       {/* Selected Mechanics Chips + Result Summary */}

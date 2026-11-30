@@ -232,7 +232,7 @@ export async function syncUserBggCollection(
         userId,
         gameId: { in: resolvedGameIds },
       },
-      select: { gameId: true, status: true, personalRating: true },
+      select: { gameId: true, status: true, personalRating: true, language: true },
     });
 
     const existingByGameId = new Map(existingLibrary.map((entry) => [entry.gameId, entry]));
@@ -259,6 +259,7 @@ export async function syncUserBggCollection(
           gameId: game.id,
           status: UserGameStatus.owned,
           personalRating: ratingDecimal ?? null,
+          language: item.language,
         });
       } else {
         updatedInLibrary += 1;
@@ -267,7 +268,10 @@ export async function syncUserBggCollection(
           ratingDecimal !== undefined &&
           (existing.personalRating === null || !existing.personalRating.equals(ratingDecimal));
 
-        if (statusNeedsUpdate || ratingNeedsUpdate) {
+        // Nunca pisa un idioma que el usuario ya eligió: solo completa si está vacío
+        const languageNeedsUpdate = existing.language === null && item.language !== null;
+
+        if (statusNeedsUpdate || ratingNeedsUpdate || languageNeedsUpdate) {
           toUpdate.push(
             prisma.userGame.update({
               where: {
@@ -279,6 +283,7 @@ export async function syncUserBggCollection(
               data: {
                 status: UserGameStatus.owned,
                 ...(ratingDecimal !== undefined ? { personalRating: ratingDecimal } : {}),
+                ...(languageNeedsUpdate ? { language: item.language } : {}),
               },
             }),
           );

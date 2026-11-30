@@ -195,6 +195,7 @@ export class BggClient {
         username,
         own: '1',
         stats: '1',
+        version: '1',
       },
       {
         maxAttempts: this.collectionMaxAttempts,

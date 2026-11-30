@@ -21,18 +21,18 @@ Backlog de funcionalidades y correcciones pendientes para **¿A qué jugamos?**.
 - **Contexto:** Por defecto BGG devuelve el nombre principal (`primary`) y metadatos en inglés (`Game.name`), pero la copia física de un usuario puede estar en español u otro idioma (incluso con título localizado diferente, o edición independiente del idioma del texto en cartas/reglas).
 - **Tareas:**
   - **Base de datos ([schema.prisma](server/prisma/schema.prisma)):**
-    - [ ] Agregar campos en `UserGame` (por copia de usuario, no global en `Game` para no pisar a otros dueños):
+    - [x] Agregar campos en `UserGame` (por copia de usuario, no global en `Game` para no pisar a otros dueños):
       - `language` (ej. `String?` o enum/código ISO como `es`, `en`, `de`, `fr`, `pt`, `language_independent`, etc.).
       - Opcional: `localName` (`String?`) si el usuario quiere mostrar el título en su idioma (o aprovechar `bgg.parser.ts` para traer `alternate` names de BGG cuando corresponda).
-    - [ ] Crear migración Prisma (`npm run db:migrate`).
+    - [x] Crear migración Prisma (`npm run db:migrate`).
   - **Backend (`server/src/modules/library/` & `bgg/`):**
-    - [ ] Exponer `language` (y `localName` si aplica) en los schemas Zod, servicios y respuestas de `library` y `groups` (para ver en qué idioma está cada copia del grupo).
-    - [ ] Permitir actualizar el idioma desde `PATCH /library/:gameId` (o endpoint equivalente de `UserGame`).
-    - [ ] *(Opcional)* Al importar colección desde BGG, revisar si el XML de `collection` (`version` / `subtype`) trae idioma o nombre de versión para pre-completarlo.
+    - [x] Exponer `language` (y `localName` si aplica) en los schemas Zod, servicios y respuestas de `library` y `groups` (para ver en qué idioma está cada copia del grupo).
+    - [x] Permitir actualizar el idioma desde `PATCH /library/:gameId` (o endpoint equivalente de `UserGame`).
+    - [x] *(Opcional)* Al importar colección desde BGG, revisar si el XML de `collection` (`version` / `subtype`) trae idioma o nombre de versión para pre-completarlo.
   - **Frontend (`client/`):**
-    - [ ] Selector de idioma en [GameDetailDrawer.tsx](client/src/components/game/GameDetailDrawer.tsx) cuando el juego está en la ludoteca del usuario.
-    - [ ] Mostrar badge/etiqueta de idioma (ej. `ES`, `EN`, `Indep. del idioma`) en [GameCard.tsx](client/src/components/game/GameCard.tsx), vista de ludoteca grupal y sala de votación (útil para saber si un juego tiene mucha dependencia del idioma).
-    - [ ] Filtro opcional por idioma en [FilterChipBar.tsx](client/src/components/ui/FilterChipBar.tsx) / [filterGames.ts](client/src/utils/filterGames.ts).
+    - [x] Selector de idioma en [GameDetailDrawer.tsx](client/src/components/game/GameDetailDrawer.tsx) cuando el juego está en la ludoteca del usuario.
+    - [x] Mostrar badge/etiqueta de idioma (ej. `ES`, `EN`, `Indep. del idioma`) en [GameCard.tsx](client/src/components/game/GameCard.tsx), vista de ludoteca grupal y sala de votación (útil para saber si un juego tiene mucha dependencia del idioma).
+    - [x] Filtro opcional por idioma en [FilterChipBar.tsx](client/src/components/ui/FilterChipBar.tsx) / [filterGames.ts](client/src/utils/filterGames.ts).
 
 ---
 

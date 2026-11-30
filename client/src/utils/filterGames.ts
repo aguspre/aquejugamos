@@ -1,4 +1,16 @@
 import type { Game, GameFilterState, WeightTier } from '../types/domain';
+import { distinctLanguages } from './gameLanguage';
+
+/** Ítems que pueden traer idioma propio (ludoteca) o el de sus dueños (pool de juntada). */
+type WithLanguage = {
+  language?: string | null;
+  owners?: ReadonlyArray<{ language?: string | null }>;
+};
+
+export function getItemLanguages(item: object) {
+  const { language, owners } = item as WithLanguage;
+  return distinctLanguages([{ language }, ...(owners ?? [])]);
+}
 
 export const DEFAULT_GAME_FILTERS: GameFilterState = {
   query: '',
@@ -6,6 +18,7 @@ export const DEFAULT_GAME_FILTERS: GameFilterState = {
   maxPlayingTime: null,
   weightTier: null,
   mechanics: [],
+  languages: [],
   includeExpansions: false,
 };
 
@@ -40,6 +53,7 @@ export function countActiveFilters(filters: GameFilterState): number {
   if (filters.maxPlayingTime !== null) count += 1;
   if (filters.weightTier !== null) count += 1;
   if (filters.mechanics.length > 0) count += filters.mechanics.length;
+  count += filters.languages.length;
   if (filters.includeExpansions) count += 1;
   return count;
 }
@@ -80,6 +94,13 @@ export function filterGames<T extends Game>(games: T[], filters: GameFilterState
 
     if (filters.weightTier !== null && getWeightTier(game.weight) !== filters.weightTier) {
       return false;
+    }
+
+    if (filters.languages.length > 0) {
+      const itemLanguages = new Set<string>(getItemLanguages(game));
+      if (!filters.languages.some((l) => itemLanguages.has(l))) {
+        return false;
+      }
     }
 
     if (filters.mechanics.length > 0) {
