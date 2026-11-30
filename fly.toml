@@ -9,6 +9,11 @@ primary_region = 'gru'
 [build]
   dockerfile = 'Dockerfile'
 
+[deploy]
+  # Aplica las migraciones pendientes en cada deploy, antes de levantar la nueva versión.
+  # Usa la conexión directa (sin pooler) si existe: migrate deploy usa advisory locks.
+  release_command = "sh -c 'DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\" node_modules/.bin/prisma migrate deploy --schema=server/prisma/schema.prisma'"
+
 [env]
   NODE_ENV = 'production'
   PORT = '3001'
