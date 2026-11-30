@@ -55,6 +55,7 @@ export interface ApiUserSummary {
   avatarUrl: string | null;
   bggUsername: string | null;
   lastBggSyncAt?: string | null;
+  language?: string | null;
 }
 
 export interface ApiMechanic {
@@ -102,6 +103,7 @@ export interface ApiLibraryItem {
   status: UserGameStatus;
   personalRating: number | null;
   notes: string | null;
+  language?: string | null;
   updatedAt: string;
   game: ApiGame;
 }
@@ -405,6 +407,7 @@ export function mapUserSummary(user: ApiUserSummary): UserSummary {
     bggUsername: user.bggUsername ?? undefined,
     initials: getInitials(user.displayName),
     accentColor: getAccentColor(user.id || user.displayName),
+    ...(user.language ? { language: user.language } : {}),
   };
 }
 
@@ -437,6 +440,7 @@ export function mapLibraryItem(item: ApiLibraryItem): LibraryGameItem {
     status: item.status,
     personalRating: item.personalRating ?? undefined,
     notes: item.notes ?? undefined,
+    language: item.language ?? undefined,
   };
 }
 

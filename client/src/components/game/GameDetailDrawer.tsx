@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Game, UserGameStatus, UserSummary } from '../../types/domain';
+import { LanguageBadge } from '../ui/LanguageBadge';
+import { GAME_LANGUAGES, GAME_LANGUAGE_META, type GameLanguage } from '../../utils/gameLanguage';
 import { OwnerAvatarStack } from '../ui/OwnerAvatarStack';
 import { PlayerCountBadge } from '../ui/PlayerCountBadge';
 import { WeightIndicator } from '../ui/WeightIndicator';
@@ -22,6 +24,8 @@ interface GameDetailDrawerProps {
   owners?: UserSummary[];
   status?: UserGameStatus;
   notes?: string;
+  language?: string;
+  onUpdateLanguage?: (gameId: string, language: GameLanguage | null) => void;
   onUpdateStatus?: (gameId: string, status: UserGameStatus) => void;
   onUpdateNotes?: (gameId: string, notes: string) => void;
   onRemove?: (gameId: string) => Promise<void> | void;
@@ -43,6 +47,8 @@ export function GameDetailDrawer({
   owners,
   status,
   notes,
+  language,
+  onUpdateLanguage,
   onUpdateStatus,
   onUpdateNotes,
   onRemove,
@@ -143,6 +149,11 @@ export function GameDetailDrawer({
               className="mt-1 font-[var(--font-display)] text-2xl font-bold text-ink"
             >
               {game.name}
+              <LanguageBadge
+                language={language}
+                owners={owners}
+                className="ml-2 -translate-y-1"
+              />
             </h2>
           </div>
 
@@ -171,6 +182,32 @@ export function GameDetailDrawer({
                   );
                 })}
               </div>
+            </div>
+          )}
+
+          {status && onUpdateLanguage && (
+            <div className="space-y-2">
+              <label
+                htmlFor="drawer-language-select"
+                className="block text-[11px] font-bold uppercase tracking-wider text-ink-subtle"
+              >
+                Idioma de tu copia
+              </label>
+              <select
+                id="drawer-language-select"
+                value={language ?? ''}
+                onChange={(e) =>
+                  onUpdateLanguage(game.id, (e.target.value || null) as GameLanguage | null)
+                }
+                className="w-full min-h-10 rounded-xl border border-border bg-canvas px-3 text-sm font-semibold text-ink focus:border-forest-600 focus-visible:ring-2 focus-visible:ring-forest-600/30 focus:outline-none"
+              >
+                <option value="">Sin especificar</option>
+                {GAME_LANGUAGES.map((code) => (
+                  <option key={code} value={code}>
+                    {GAME_LANGUAGE_META[code].label}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
 

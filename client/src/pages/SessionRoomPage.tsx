@@ -48,6 +48,7 @@ import { GameDetailDrawer } from "../components/game/GameDetailDrawer";
 import { CancelOrDeleteSessionDialog } from "../components/sessions/CancelOrDeleteSessionDialog";
 import { EditSessionModal } from "../components/sessions/EditSessionModal";
 import { FilterChipBar } from "../components/ui/FilterChipBar";
+import { LanguageBadge } from "../components/ui/LanguageBadge";
 import { OwnerAvatarStack } from "../components/ui/OwnerAvatarStack";
 import { PageLoadingSkeleton } from "../components/ui/PageLoadingSkeleton";
 import { UserAvatar } from "../components/ui/UserAvatar";
@@ -1538,6 +1539,10 @@ export function SessionRoomPage() {
                             >
                               {proposal.game.name}
                             </button>
+                            <LanguageBadge
+                              owners={proposal.owners}
+                              className="ml-2"
+                            />
                             <p className="text-xs text-ink-subtle">
                               Propuesto por{" "}
                               <strong className="text-ink-muted">
@@ -1786,6 +1791,10 @@ export function SessionRoomPage() {
                             >
                               {proposal.game.name}
                             </button>
+                            <LanguageBadge
+                              owners={proposal.owners}
+                              className="ml-2"
+                            />
                             <p className="text-xs text-ink-subtle">
                               Propuesto por{" "}
                               <strong className="text-ink-muted">

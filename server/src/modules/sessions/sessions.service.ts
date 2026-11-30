@@ -1164,12 +1164,13 @@ export async function getSessionDetail(
 
   for (const row of ownedRows) {
     const fallbackList = fallbackOwnersByGame.get(row.gameId) ?? [];
-    fallbackList.push(row.user);
+    const owner = { ...row.user, language: row.language };
+    fallbackList.push(owner);
     fallbackOwnersByGame.set(row.gameId, fallbackList);
 
     if (goingIdSet.has(row.userId)) {
       const goingList = ownersByGame.get(row.gameId) ?? [];
-      goingList.push(row.user);
+      goingList.push(owner);
       ownersByGame.set(row.gameId, goingList);
     }
   }
@@ -1311,6 +1312,7 @@ export async function updateParticipantRsvp(
       select: {
         gameId: true,
         userId: true,
+        language: true,
         user: { select: USER_SUMMARY_SELECT },
       },
     });
@@ -1319,13 +1321,14 @@ export async function updateParticipantRsvp(
     const fallbackOwnersByGame = new Map<string, OwnerSummary[]>();
 
     for (const row of ownedRows) {
+      const owner = { ...row.user, language: row.language };
       const fb = fallbackOwnersByGame.get(row.gameId) ?? [];
-      fb.push(row.user);
+      fb.push(owner);
       fallbackOwnersByGame.set(row.gameId, fb);
 
       if (goingIdSet.has(row.userId)) {
         const gl = goingOwnersByGame.get(row.gameId) ?? [];
-        gl.push(row.user);
+        gl.push(owner);
         goingOwnersByGame.set(row.gameId, gl);
       }
     }
@@ -1724,6 +1727,7 @@ export async function getSessionCombinedPool(
           status: UserGameStatus.owned,
         },
         select: {
+          language: true,
           user: { select: USER_SUMMARY_SELECT },
         },
       },
@@ -1756,7 +1760,7 @@ export async function getSessionCombinedPool(
     };
     for (const ug of game.userGames) {
       ownedRows.push({
-        user: ug.user,
+        user: { ...ug.user, language: ug.language },
         game: formattedGame,
       });
     }
@@ -1984,14 +1988,28 @@ export async function proposeGameForSession(
     },
     select: {
       rsvp: true,
-      user: { select: USER_SUMMARY_SELECT },
+      user: {
+        select: {
+          ...USER_SUMMARY_SELECT,
+          userGames: {
+            where: { gameId: input.gameId, status: UserGameStatus.owned },
+            select: { language: true },
+            take: 1,
+          },
+        },
+      },
     },
   });
 
+  const toOwner = ({ userGames, ...user }: (typeof participantOwners)[number]['user']) => ({
+    ...user,
+    language: userGames[0]?.language ?? null,
+  });
   const goingOwners = participantOwners
     .filter((p) => p.rsvp === RsvpStatus.going)
-    .map((p) => p.user);
-  const owners = goingOwners.length > 0 ? goingOwners : participantOwners.map((p) => p.user);
+    .map((p) => toOwner(p.user));
+  const owners =
+    goingOwners.length > 0 ? goingOwners : participantOwners.map((p) => toOwner(p.user));
 
   const { createdProposal, game, maxProposalsPerUser, nextUserProposalCount, addedGuestParticipant } =
     txResult;

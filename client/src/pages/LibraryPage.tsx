@@ -741,6 +741,7 @@ export function LibraryPage() {
                   game={item}
                   status={item.status}
                   personalRating={item.personalRating}
+                  language={item.language}
                   onSelect={(game) => setSelectedGameId(game.id)}
                   headerAction={
                     <button
@@ -765,6 +766,17 @@ export function LibraryPage() {
         game={selectedEntry}
         status={selectedEntry?.status}
         notes={selectedEntry?.notes}
+        language={selectedEntry?.language}
+        onUpdateLanguage={(gameId, language) => {
+          setSyncError(null);
+          void updateLibraryItem(gameId, { language }).catch((err) => {
+            setSyncError(
+              err instanceof ApiError
+                ? err.message
+                : "No se pudo actualizar el idioma. Se restauró el valor anterior.",
+            );
+          });
+        }}
         onUpdateStatus={(gameId, status) => {
           setSyncError(null);
           void updateLibraryItem(gameId, { status }).catch((err) => {

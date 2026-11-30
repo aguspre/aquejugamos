@@ -71,6 +71,7 @@ export async function listUserLibrary(userId: string, filters: ListLibraryQuery)
       status: true,
       personalRating: true,
       notes: true,
+      language: true,
       updatedAt: true,
       game: {
         select: {
@@ -106,6 +107,7 @@ export async function listUserLibrary(userId: string, filters: ListLibraryQuery)
     status: entry.status,
     personalRating: decimalToNumber(entry.personalRating),
     notes: entry.notes,
+    language: entry.language,
     updatedAt: entry.updatedAt,
     game: {
       id: entry.game.id,
@@ -156,6 +158,7 @@ export async function updateUserLibraryItem(
       ...(input.status !== undefined ? { status: input.status } : {}),
       ...(ratingDecimal !== undefined ? { personalRating: ratingDecimal } : {}),
       ...(input.notes !== undefined ? { notes: input.notes } : {}),
+      ...(input.language !== undefined ? { language: input.language } : {}),
     },
   });
 
@@ -164,6 +167,7 @@ export async function updateUserLibraryItem(
     status: updated.status,
     personalRating: decimalToNumber(updated.personalRating),
     notes: updated.notes,
+    language: updated.language,
     updatedAt: updated.updatedAt,
   };
 }

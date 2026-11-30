@@ -32,6 +32,8 @@ export const listLibraryQuerySchema = z.object({
   sortDir: z.enum(['asc', 'desc']).optional().default('asc'),
 });
 
+export const GAME_LANGUAGES = ['es', 'en', 'de', 'fr', 'pt', 'it', 'independent'] as const;
+
 export const libraryGameParamsSchema = z.object({
   gameId: z.string().uuid('gameId debe ser un UUID válido'),
 });
@@ -40,6 +42,7 @@ export const updateLibraryItemSchema = z.object({
   status: z.nativeEnum(UserGameStatus).optional(),
   personalRating: z.number().min(1).max(10).nullable().optional(),
   notes: z.string().trim().max(2000).nullable().optional(),
+  language: z.enum(GAME_LANGUAGES).nullable().optional(),
 });
 
 export const listMechanicsQuerySchema = z.object({

@@ -8,6 +8,7 @@ import type {
   VotingMode,
 } from '../types/domain';
 import { apiRequest } from './client';
+import type { GameLanguage } from '../utils/gameLanguage';
 import type {
   ApiDeleteProposalDelta,
   ApiGroup,
@@ -331,9 +332,10 @@ export const libraryApi = {
       status?: UserGameStatus;
       personalRating?: number | null;
       notes?: string | null;
+      language?: GameLanguage | null;
     },
   ) =>
-    apiRequest<{ item: { gameId: string; status: UserGameStatus; notes: string | null } }>(
+    apiRequest<{ item: { gameId: string; status: UserGameStatus; notes: string | null; language: string | null } }>(
       `/api/library/${gameId}`,
       {
         method: 'PATCH',
