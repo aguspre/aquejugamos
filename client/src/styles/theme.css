@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Modo oscuro: clase .dark en <html> (la gestiona ThemeContext; por defecto sigue al sistema) */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   /* Typography */
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -10,6 +13,7 @@
   --color-canvas-subtle: #F3EFE8;
   --color-canvas-deep: #EAE4D9;
   --color-surface: #FFFFFF;
+  --color-sidebar: #FDFBF7;
 
   /* Warm Borders */
   --color-border: #E7E1D7;
@@ -58,6 +62,122 @@
   --radius-control: 0.75rem;
 }
 
+/* Paleta oscura: se redefinen los mismos tokens, así los componentes no cambian */
+.dark {
+  color-scheme: dark;
+
+  --color-canvas: #121613;
+  --color-canvas-subtle: #1A1F1B;
+  --color-canvas-deep: #252B26;
+  --color-surface: #1B211D;
+  --color-sidebar: #161B17;
+
+  --color-border: #2C342E;
+  --color-border-strong: #3C463F;
+
+  --color-ink: #ECEAE3;
+  --color-ink-muted: #B5BBB2;
+  --color-ink-subtle: #8D948B;
+
+  /* 50-200: fondos/bordes teñidos; 700-900: texto claro sobre esos fondos */
+  --color-forest-50: #17271F;
+  --color-forest-100: #1F392C;
+  --color-forest-200: #2D5441;
+  --color-forest-500: #52A685;
+  --color-forest-600: #2F7C5F;
+  --color-forest-700: #8DCDB1;
+  --color-forest-900: #C6E8D8;
+
+  --color-terracotta-50: #2D1B14;
+  --color-terracotta-100: #43271B;
+  --color-terracotta-200: #6B3A25;
+  --color-terracotta-500: #E0734A;
+  --color-terracotta-600: #EE8A63;
+  --color-terracotta-700: #F4A585;
+
+  --color-ochre-50: #2B2212;
+  --color-ochre-100: #40321A;
+  --color-ochre-500: #D99A3D;
+  --color-ochre-700: #EBBB6E;
+
+  --color-teal-50: #14262C;
+  --color-teal-100: #1D3A44;
+  --color-teal-700: #86C4D6;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 12px -4px rgba(0, 0, 0, 0.4);
+  --shadow-card-hover: 0 2px 6px rgba(0, 0, 0, 0.4), 0 12px 24px -8px rgba(0, 0, 0, 0.5);
+  --shadow-floating: 0 12px 32px -8px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.4);
+
+  --body-glow-a: rgba(47, 124, 95, 0.16);
+  --body-glow-b: rgba(224, 115, 74, 0.08);
+}
+
+/*
+ * En oscuro los tonos 600/700/900 se invierten para texto (más claros), pero estos
+ * mismos tokens se usan también como relleno de botones/chips con texto blanco.
+ * Se fijan acá los rellenos para que sigan siendo oscuros y con buen contraste.
+ */
+.dark .hover\:bg-forest-700:hover,
+.dark .hover\:bg-forest-900:hover {
+  background-color: #266650;
+}
+.dark .bg-forest-900 {
+  background-color: #0D1F17;
+}
+.dark .bg-ochre-500,
+.dark .bg-ochre-500\/95 {
+  background-color: #A8661A;
+}
+.dark .bg-terracotta-500,
+.dark .hover\:bg-terracotta-500:hover {
+  background-color: #C0502B;
+}
+.dark .bg-teal-700\/92 {
+  background-color: rgba(42, 111, 132, 0.92);
+}
+/* --color-ink se invierte (texto claro): los rellenos con texto blanco quedan oscuros... */
+.dark .bg-ink {
+  background-color: #0B0E0C;
+}
+.dark .bg-ink\/75 {
+  background-color: rgba(11, 14, 12, 0.75);
+}
+.dark .bg-ink\/80 {
+  background-color: rgba(11, 14, 12, 0.8);
+}
+.dark .bg-ink\/85 {
+  background-color: rgba(11, 14, 12, 0.85);
+}
+/* ...y los scrims de modales/drawers oscurecen la página en vez de aclararla */
+.dark .bg-ink\/40,
+.dark .bg-ink\/45 {
+  background-color: rgba(0, 0, 0, 0.62);
+}
+.dark .hover\:bg-ochre-600:hover {
+  background-color: #8F5410;
+}
+.dark .bg-teal-700 {
+  background-color: #2A6F84;
+}
+.dark .bg-terracotta-600,
+.dark .hover\:bg-terracotta-600:hover {
+  background-color: #C0502B;
+}
+.dark .hover\:bg-terracotta-700:hover {
+  background-color: #A84424;
+}
+.dark .hover\:bg-ochre-700:hover {
+  background-color: #A8661A;
+}
+.dark .ring-forest-700\/60 {
+  --tw-ring-color: rgba(141, 205, 177, 0.25);
+}
+/* Enlaces/íconos en verde de marca sobre fondo oscuro */
+.dark .text-forest-600:not(:hover),
+.dark .hover\:text-forest-600:hover {
+  color: var(--color-forest-500);
+}
+
 @layer base {
   :root {
     --target-size: 32px;
@@ -80,8 +200,8 @@
   body {
     overflow-wrap: break-word;
     background-image:
-      radial-gradient(at 0% 0%, rgba(220, 236, 228, 0.42) 0px, transparent 48%),
-      radial-gradient(at 100% 0%, rgba(250, 225, 212, 0.28) 0px, transparent 42%);
+      radial-gradient(at 0% 0%, var(--body-glow-a, rgba(220, 236, 228, 0.42)) 0px, transparent 48%),
+      radial-gradient(at 100% 0%, var(--body-glow-b, rgba(250, 225, 212, 0.28)) 0px, transparent 42%);
     background-attachment: fixed;
     min-height: 100dvh;
   }
@@ -172,7 +292,7 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background-color: rgba(31, 36, 33, 0.45);
+  background-color: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;

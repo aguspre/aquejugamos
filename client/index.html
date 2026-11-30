@@ -4,6 +4,26 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#1E4D3B" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Aplica el tema antes de pintar para evitar el flash de tema claro.
+      (function () {
+        try {
+          var pref = localStorage.getItem('aquejugamos_theme');
+          if (pref !== 'light' && pref !== 'dark') pref = 'system';
+          var dark =
+            pref === 'dark' ||
+            (pref === 'system' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) {
+            document.documentElement.classList.add('dark');
+            document
+              .querySelector('meta[name="theme-color"]')
+              .setAttribute('content', '#121613');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>¿A qué jugamos? — Ludoteca Colaborativa</title>
     <meta

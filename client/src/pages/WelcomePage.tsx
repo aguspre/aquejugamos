@@ -1,3 +1,4 @@
+import { ThemeToggle } from "../components/ui/ThemeToggle";
 import {
   AlertCircle,
   ArrowRight,
@@ -369,7 +370,7 @@ export function WelcomePage() {
          ================================================================ */}
       <aside
         aria-label="Acceso a la cuenta"
-        className="relative lg:col-span-1 flex flex-col justify-center bg-[#FDFBF7] border-t lg:border-t-0 lg:border-l border-border px-6 py-8 pb-[max(2rem,env(safe-area-inset-bottom,0px))] sm:px-10 lg:px-7 xl:px-10 min-w-0"
+        className="relative lg:col-span-1 flex flex-col justify-center bg-sidebar border-t lg:border-t-0 lg:border-l border-border px-6 py-8 pb-[max(2rem,env(safe-area-inset-bottom,0px))] sm:px-10 lg:px-7 xl:px-10 min-w-0"
       >
         {/* Subtle tabletop warmth glow behind panel */}
         <div
@@ -378,6 +379,10 @@ export function WelcomePage() {
         />
 
         <div className="relative z-10 mx-auto w-full max-w-sm space-y-5">
+          <div className="flex justify-end">
+            <ThemeToggle variant="compact" />
+          </div>
+
           {/* Invite Context Banner (when arriving via group or session invite link) */}
           {hasInvite && (
             <div className="rounded-2xl border border-forest-200 bg-forest-50/90 p-4 space-y-2 shadow-2xs">
