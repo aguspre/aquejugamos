@@ -81,6 +81,22 @@ export interface ApiGame {
   mechanics?: (ApiMechanic | string)[];
 }
 
+export interface ApiGroupGame {
+  id: string;
+  bggId: number;
+  name: string;
+  yearPublished: number | null;
+  imageUrl: string | null;
+  thumbnailUrl: string | null;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  playingTimeMinutes: number | null;
+  weight: number | null;
+  bggRating: number | null;
+  isExpansion: boolean;
+  ownerIds: string[];
+}
+
 export interface ApiLibraryItem {
   gameId: string;
   status: UserGameStatus;
@@ -306,6 +322,7 @@ export interface ApiPlayLog {
   playedAt: string;
   durationMinutes: number | null;
   notes: string | null;
+  createdBy?: ApiUserSummary | null;
   game: {
     id: string;
     bggId: number;
@@ -920,6 +937,7 @@ export function mapPlayLog(log: ApiPlayLog): PlayLog {
     sessionId: log.sessionId ?? undefined,
     sessionTitle: log.sessionTitle ?? undefined,
     groupId: log.groupId,
+    createdById: log.createdBy?.id,
     playedAt: log.playedAt,
     durationMinutes: log.durationMinutes ?? log.game.playingTimeMinutes ?? 45,
     notes: log.notes ?? undefined,
@@ -945,4 +963,8 @@ export function mapPlayLog(log: ApiPlayLog): PlayLog {
       user: mapUserSummary(p.user),
     })),
   };
+}
+
+export function mapGroupGame(game: ApiGroupGame): Game {
+  return mapGame({ ...game, bestPlayers: [], baseGameBggId: null });
 }

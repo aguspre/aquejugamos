@@ -138,6 +138,7 @@ export interface PlayLog {
   sessionId?: string;
   sessionTitle?: string;
   groupId: string | null;
+  createdById?: string;
   game: Game;
   playedAt: string;
   durationMinutes: number;

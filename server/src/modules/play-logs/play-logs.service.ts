@@ -2,8 +2,14 @@ import { GroupRole, Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma.js';
 import { badRequest, forbidden, notFound } from '../../utils/errors.js';
 import { assertGroupMember } from '../groups/groups.service.js';
+import { getBggGuard } from '../bgg/bgg.guard.js';
+import { upsertGamesFromBgg } from '../bgg/bgg.service.js';
 import { assertSessionAccess } from '../sessions/sessions.service.js';
-import type { CreatePlayLogInput, ListPlayLogsQuery } from './play-logs.schemas.js';
+import type {
+  CreatePlayLogInput,
+  ListPlayLogsQuery,
+  UpdatePlayLogInput,
+} from './play-logs.schemas.js';
 
 const USER_SUMMARY_SELECT = {
   id: true,
@@ -117,6 +123,97 @@ export async function listPlayLogs(userId: string, query: ListPlayLogsQuery) {
   return logs.map(formatPlayLog);
 }
 
+async function resolvePlayedGame(
+  userId: string,
+  input: { gameId?: string; bggId?: number },
+): Promise<{ id: string; playingTimeMinutes: number | null }> {
+  if (input.gameId) {
+    const game = await prisma.game.findUnique({
+      where: { id: input.gameId },
+      select: { id: true, playingTimeMinutes: true },
+    });
+    if (!game) {
+      throw notFound('Juego no encontrado', 'GAME_NOT_FOUND');
+    }
+    return game;
+  }
+
+  if (!input.bggId) {
+    throw badRequest('Debés indicar el juego jugado', undefined, 'GAME_REQUIRED');
+  }
+
+  // Juego que todavía no está en la BD: se importa desde BGG sin tocar ninguna ludoteca
+  const { gamesByBggId } = await upsertGamesFromBgg([input.bggId], {
+    onUpstreamFetch: () => getBggGuard().assertUpstreamImportRateLimit(userId),
+  });
+  const imported = gamesByBggId.get(input.bggId);
+  if (!imported) {
+    throw notFound(
+      `No se encontró el juego #${input.bggId} en BoardGameGeek`,
+      'BGG_GAME_NOT_FOUND',
+    );
+  }
+
+  return prisma.game.findUniqueOrThrow({
+    where: { id: imported.id },
+    select: { id: true, playingTimeMinutes: true },
+  });
+}
+
+async function assertCanManagePlayLog(
+  userId: string,
+  log: { createdBy: string; groupId: string | null },
+  forbiddenMessage: string,
+  forbiddenCode: string,
+): Promise<void> {
+  if (log.createdBy === userId) return;
+
+  if (log.groupId) {
+    const membership = await prisma.groupMember.findUnique({
+      where: { groupId_userId: { groupId: log.groupId, userId } },
+      select: { role: true },
+    });
+    if (membership?.role === GroupRole.admin) return;
+  }
+
+  throw forbidden(forbiddenMessage, forbiddenCode);
+}
+
+async function assertPlayersExist(playerIds: string[]): Promise<void> {
+  const existingUsers = await prisma.user.findMany({
+    where: { id: { in: playerIds } },
+    select: { id: true },
+  });
+
+  if (existingUsers.length !== playerIds.length) {
+    throw badRequest(
+      'Uno o más jugadores seleccionados no existen',
+      undefined,
+      'INVALID_PLAYER_IDS',
+    );
+  }
+}
+
+async function assertPlayersBelongToGroup(
+  groupId: string | null,
+  playerIds: string[],
+  alreadyInLog: string[] = [],
+): Promise<void> {
+  if (!groupId) return;
+  const members = await prisma.groupMember.findMany({
+    where: { groupId, userId: { in: playerIds } },
+    select: { userId: true },
+  });
+  const allowed = new Set([...members.map((m) => m.userId), ...alreadyInLog]);
+  if (playerIds.some((id) => !allowed.has(id))) {
+    throw badRequest(
+      'Todos los jugadores deben pertenecer al grupo de la partida',
+      undefined,
+      'PLAYERS_NOT_IN_GROUP',
+    );
+  }
+}
+
 export async function createPlayLog(userId: string, input: CreatePlayLogInput) {
   let resolvedGroupId = input.groupId ?? null;
 
@@ -131,38 +228,21 @@ export async function createPlayLog(userId: string, input: CreatePlayLogInput) {
     await assertGroupMember(userId, resolvedGroupId);
   }
 
-  const game = await prisma.game.findUnique({
-    where: { id: input.gameId },
-    select: { id: true, playingTimeMinutes: true },
-  });
-
-  if (!game) {
-    throw notFound('Juego no encontrado', 'GAME_NOT_FOUND');
-  }
+  const game = await resolvePlayedGame(userId, input);
 
   // Deduplicate players by userId
   const uniquePlayersMap = new Map(input.players.map((p) => [p.userId, p]));
   const playerIds = Array.from(uniquePlayersMap.keys());
 
-  const existingUsers = await prisma.user.findMany({
-    where: { id: { in: playerIds } },
-    select: { id: true },
-  });
-
-  if (existingUsers.length !== playerIds.length) {
-    throw badRequest(
-      'Uno o más jugadores seleccionados no existen',
-      undefined,
-      'INVALID_PLAYER_IDS',
-    );
-  }
+  await assertPlayersExist(playerIds);
+  await assertPlayersBelongToGroup(resolvedGroupId, playerIds);
 
   const created = await prisma.playLog.create({
     relationLoadStrategy: 'join',
     data: {
       sessionId: input.sessionId ?? null,
       groupId: resolvedGroupId,
-      gameId: input.gameId,
+      gameId: game.id,
       playedAt: input.playedAt ?? new Date(),
       durationMinutes: input.durationMinutes ?? game.playingTimeMinutes ?? null,
       notes: input.notes ?? null,
@@ -183,6 +263,74 @@ export async function createPlayLog(userId: string, input: CreatePlayLogInput) {
   return formatPlayLog(created);
 }
 
+export async function updatePlayLog(
+  userId: string,
+  playLogId: string,
+  input: UpdatePlayLogInput,
+) {
+  const existing = await prisma.playLog.findUnique({
+    where: { id: playLogId },
+    select: { id: true, createdBy: true, groupId: true, durationMinutes: true },
+  });
+
+  if (!existing) {
+    throw notFound('Partida no encontrada', 'PLAY_LOG_NOT_FOUND');
+  }
+
+  await assertCanManagePlayLog(
+    userId,
+    existing,
+    'Solo quien registró la partida o un administrador del grupo puede editarla',
+    'PLAY_LOG_EDIT_FORBIDDEN',
+  );
+
+  const game = await resolvePlayedGame(userId, input);
+
+  const uniquePlayers = Array.from(
+    new Map(input.players.map((p) => [p.userId, p])).values(),
+  );
+  const nextPlayerIds = uniquePlayers.map((p) => p.userId);
+  await assertPlayersExist(nextPlayerIds);
+  const currentPlayers = await prisma.playLogPlayer.findMany({
+    where: { playLogId },
+    select: { userId: true },
+  });
+  await assertPlayersBelongToGroup(
+    existing.groupId,
+    nextPlayerIds,
+    currentPlayers.map((p) => p.userId),
+  );
+
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.playLogPlayer.deleteMany({ where: { playLogId } });
+
+    return tx.playLog.update({
+      where: { id: playLogId },
+      data: {
+        gameId: game.id,
+        ...(input.playedAt ? { playedAt: input.playedAt } : {}),
+        durationMinutes:
+          input.durationMinutes !== undefined
+            ? input.durationMinutes
+            : (existing.durationMinutes ?? game.playingTimeMinutes ?? null),
+        notes: input.notes ?? null,
+        players: {
+          createMany: {
+            data: uniquePlayers.map((p) => ({
+              userId: p.userId,
+              score: p.score ?? null,
+              isWinner: p.isWinner ?? false,
+            })),
+          },
+        },
+      },
+      include: PLAY_LOG_INCLUDE,
+    });
+  });
+
+  return formatPlayLog(updated);
+}
+
 export async function deletePlayLog(userId: string, playLogId: string): Promise<void> {
   const log = await prisma.playLog.findUnique({
     where: { id: playLogId },
@@ -193,22 +341,12 @@ export async function deletePlayLog(userId: string, playLogId: string): Promise<
     throw notFound('Partida no encontrada', 'PLAY_LOG_NOT_FOUND');
   }
 
-  let canDelete = log.createdBy === userId;
-
-  if (!canDelete && log.groupId) {
-    const membership = await prisma.groupMember.findUnique({
-      where: { groupId_userId: { groupId: log.groupId, userId } },
-      select: { role: true },
-    });
-    canDelete = membership?.role === GroupRole.admin;
-  }
-
-  if (!canDelete) {
-    throw forbidden(
-      'Solo quien registró la partida o un administrador del grupo puede eliminarla',
-      'PLAY_LOG_DELETE_FORBIDDEN',
-    );
-  }
+  await assertCanManagePlayLog(
+    userId,
+    log,
+    'Solo quien registró la partida o un administrador del grupo puede eliminarla',
+    'PLAY_LOG_DELETE_FORBIDDEN',
+  );
 
   await prisma.playLog.delete({ where: { id: playLogId } });
 }

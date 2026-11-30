@@ -88,12 +88,20 @@ export interface CreatePlayLogInput {
   sessionId?: string;
   sessionTitle?: string;
   groupId?: string | null;
-  gameId: string;
+  /** Juego ya existente en la BD. */
+  gameId?: string;
+  /** Juego de BGG que todavía no está en la BD (se importa al guardar). */
+  bggId?: number;
   playedAt: string;
   durationMinutes: number;
   notes?: string;
   players: PlayLogPlayer[];
 }
+
+export type UpdatePlayLogInput = Omit<
+  CreatePlayLogInput,
+  "sessionId" | "sessionTitle" | "groupId"
+>;
 
 interface AppStateContextValue {
   currentUser: UserSummary;
@@ -210,7 +218,12 @@ interface AppStateContextValue {
   toggleSessionLock: (sessionId: string) => Promise<GameSession>;
   // Play log actions
   addPlayLog: (input: CreatePlayLogInput) => Promise<PlayLog>;
+  updatePlayLog: (
+    playLogId: string,
+    input: UpdatePlayLogInput,
+  ) => Promise<PlayLog>;
   deletePlayLog: (playLogId: string) => Promise<void>;
+  canManagePlayLog: (log: PlayLog) => boolean;
   // Global LogPlayModal trigger
   openLogPlayModal: (prefill?: {
     gameId?: string;
@@ -218,6 +231,7 @@ interface AppStateContextValue {
     sessionTitle?: string;
     groupId?: string | null;
     playerIds?: string[];
+    editLog?: PlayLog;
   }) => void;
   logPlayModalPrefill: {
     open: boolean;
@@ -226,6 +240,7 @@ interface AppStateContextValue {
     sessionTitle?: string;
     groupId?: string | null;
     playerIds?: string[];
+    editLog?: PlayLog;
   };
   closeLogPlayModal: () => void;
 }
@@ -383,6 +398,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     sessionTitle?: string;
     groupId?: string | null;
     playerIds?: string[];
+    editLog?: PlayLog;
   }>({ open: false });
 
   const sessionsRef = useRef<GameSession[]>(sessions);
@@ -1740,6 +1756,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         sessionId: input.sessionId ?? null,
         groupId: resolvedGroupId,
         gameId: input.gameId,
+        bggId: input.bggId,
         playedAt: input.playedAt,
         durationMinutes: input.durationMinutes,
         notes: input.notes?.trim() || null,
@@ -1769,6 +1786,51 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       return mapped;
     },
     [ensureRegistered, activeGroup, ensureGroupStatsLoaded],
+  );
+
+  const updatePlayLog = useCallback(
+    async (playLogId: string, input: UpdatePlayLogInput): Promise<PlayLog> => {
+      ensureRegistered();
+      const epoch = authEpochRef.current;
+      const { playLog } = await playLogsApi.update(playLogId, {
+        gameId: input.gameId,
+        bggId: input.bggId,
+        playedAt: input.playedAt,
+        durationMinutes: input.durationMinutes,
+        notes: input.notes?.trim() || null,
+        players: input.players.map((p) => ({
+          userId: p.user.id,
+          score: p.score ?? null,
+          isWinner: p.isWinner,
+        })),
+      });
+      const mapped = mapPlayLog(playLog);
+      if (authEpochRef.current !== epoch) return mapped;
+      setPlayLogs((prev) => prev.map((l) => (l.id === playLogId ? mapped : l)));
+
+      if (mapped.groupId) {
+        statsCacheByGroupRef.current.delete(mapped.groupId);
+        if (activeGroupIdRef.current === mapped.groupId) {
+          void ensureGroupStatsLoaded(mapped.groupId, true);
+        }
+      }
+      return mapped;
+    },
+    [ensureRegistered, ensureGroupStatsLoaded],
+  );
+
+  const canManagePlayLog = useCallback(
+    (log: PlayLog): boolean => {
+      if (!isAuthenticated || !currentUser.id) return false;
+      if (log.createdById === currentUser.id) return true;
+      const group = groups.find((g) => g.id === log.groupId);
+      return (
+        group?.members.some(
+          (m) => m.user.id === currentUser.id && m.role === "admin",
+        ) ?? false
+      );
+    },
+    [isAuthenticated, currentUser.id, groups],
   );
 
   const deletePlayLog = useCallback(
@@ -1873,7 +1935,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         toggleVote,
         toggleSessionLock,
         addPlayLog,
+        updatePlayLog,
         deletePlayLog,
+        canManagePlayLog,
         openLogPlayModal,
         logPlayModalPrefill,
         closeLogPlayModal,
