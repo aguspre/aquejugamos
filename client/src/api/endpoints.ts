@@ -11,6 +11,7 @@ import { apiRequest } from './client';
 import type {
   ApiDeleteProposalDelta,
   ApiGroup,
+  ApiGroupGame,
   ApiGroupStats,
   ApiLibraryItem,
   ApiPlayLog,
@@ -347,6 +348,9 @@ export const libraryApi = {
 export const groupsApi = {
   list: () => apiRequest<{ groups: ApiGroup[] }>('/api/groups'),
 
+  listGames: (groupId: string) =>
+    apiRequest<{ games: ApiGroupGame[] }>(`/api/groups/${groupId}/games`),
+
   create: (name: string) =>
     apiRequest<{ group: ApiGroup }>('/api/groups', {
       method: 'POST',
@@ -549,7 +553,8 @@ export const playLogsApi = {
   create: (payload: {
     sessionId?: string | null;
     groupId?: string | null;
-    gameId: string;
+    gameId?: string;
+    bggId?: number;
     playedAt?: string;
     durationMinutes?: number | null;
     notes?: string | null;
@@ -558,6 +563,24 @@ export const playLogsApi = {
     apiRequest<{ playLog: ApiPlayLog }>('/api/play-logs', {
       method: 'POST',
       body: payload,
+      timeoutMs: 30_000,
+    }),
+
+  update: (
+    playLogId: string,
+    payload: {
+      gameId?: string;
+      bggId?: number;
+      playedAt?: string;
+      durationMinutes?: number | null;
+      notes?: string | null;
+      players: { userId: string; score?: number | null; isWinner?: boolean }[];
+    },
+  ) =>
+    apiRequest<{ playLog: ApiPlayLog }>(`/api/play-logs/${playLogId}`, {
+      method: 'PATCH',
+      body: payload,
+      timeoutMs: 30_000,
     }),
 
   remove: (playLogId: string) =>

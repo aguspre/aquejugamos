@@ -11,6 +11,7 @@ import {
   createGroup,
   getGroupById,
   joinGroupByInviteCode,
+  listGroupGames,
   listUserGroups,
   regenerateGroupInviteCode,
   removeGroupMember,
@@ -41,6 +42,12 @@ export async function groupRoutes(app: FastifyInstance): Promise<void> {
     const { groupId } = groupIdParamsSchema.parse(request.params);
     const group = await getGroupById(request.user.sub, groupId);
     return { group };
+  });
+
+  app.get('/:groupId/games', async (request) => {
+    const { groupId } = groupIdParamsSchema.parse(request.params);
+    const games = await listGroupGames(request.user.sub, groupId);
+    return { games };
   });
 
   app.post('/:groupId/regenerate-code', async (request) => {

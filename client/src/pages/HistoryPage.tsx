@@ -9,6 +9,7 @@ import {
   Ghost,
   History,
   Loader2,
+  Pencil,
   Plus,
   RefreshCw,
   Trophy,
@@ -19,6 +20,7 @@ import { Link } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { mapUserSummary } from "../api/mappers";
 import { GuestLockedView } from "../components/auth/GuestLockedView";
+import { GroupSwitcher } from "../components/groups/GroupSwitcher";
 import { OwnerAvatarStack } from "../components/ui/OwnerAvatarStack";
 import { PageLoadingSkeleton } from "../components/ui/PageLoadingSkeleton";
 import { UserAvatar } from "../components/ui/UserAvatar";
@@ -43,6 +45,7 @@ export function HistoryPage() {
     ensurePlayLogsLoaded,
     ensureGroupStatsLoaded,
     openLogPlayModal,
+    canManagePlayLog,
     proposeGame,
   } = useAppState();
 
@@ -148,16 +151,49 @@ export function HistoryPage() {
     <div className="space-y-8">
       {/* Header */}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <span className="text-xs font-bold uppercase tracking-wider text-forest-600">
-            {activeGroup ? activeGroup.name : "Tu historial personal"}
-          </span>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-ink-subtle">
+              Mostrando
+            </span>
+            {activeGroup ? (
+              <>
+                <span className="rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-bold text-ink lg:hidden">
+                  {activeGroup.name}
+                </span>
+                <div className="hidden lg:block">
+                  <GroupSwitcher variant="mobile-header" />
+                </div>
+              </>
+            ) : (
+              <span className="rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-bold text-ink-muted">
+                Historial personal
+              </span>
+            )}
+            {activeGroup && (
+              <OwnerAvatarStack
+                owners={activeGroup.members.map((m) => m.user)}
+                maxVisible={5}
+                size="sm"
+                showNames={false}
+              />
+            )}
+          </div>
           <h1 className="font-[var(--font-display)] text-3xl sm:text-4xl font-bold tracking-tight text-ink">
             Historial & Estadísticas
           </h1>
           <p className="text-sm sm:text-base text-ink-muted">
-            Registro de partidas del grupo, tabla de victorias y juegos que
-            todavía esperan su estreno en mesa.
+            {activeGroup ? (
+              <>
+                Partidas, victorias y juegos sin estrenar de{" "}
+                <strong className="font-bold text-ink">
+                  {activeGroup.name}
+                </strong>
+                .
+              </>
+            ) : (
+              "Registro de tus partidas, tabla de victorias y juegos que todavía esperan su estreno en mesa."
+            )}
           </p>
         </div>
 
@@ -540,17 +576,35 @@ export function HistoryPage() {
                             </h3>
                           </div>
 
-                          {winners.length > 0 && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-ochre-100 bg-ochre-50 px-3 py-1 text-xs font-extrabold text-ochre-700">
-                              <Crown
-                                className="h-3.5 w-3.5 text-ochre-500"
-                                aria-hidden="true"
-                              />
-                              {winners
-                                .map((w) => w.user.displayName)
-                                .join(" & ")}
-                            </span>
-                          )}
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            {winners.length > 0 && (
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-ochre-100 bg-ochre-50 px-3 py-1 text-xs font-extrabold text-ochre-700">
+                                <Crown
+                                  className="h-3.5 w-3.5 text-ochre-500"
+                                  aria-hidden="true"
+                                />
+                                {winners
+                                  .map((w) => w.user.displayName)
+                                  .join(" & ")}
+                              </span>
+                            )}
+                            {canManagePlayLog(log) && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openLogPlayModal({ editLog: log })
+                                }
+                                aria-label={`Editar partida de ${log.game.name}`}
+                                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-bold text-ink-muted transition hover:border-border-strong hover:text-ink"
+                              >
+                                <Pencil
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                                Editar
+                              </button>
+                            )}
+                          </div>
                         </div>
 
                         <div className="flex flex-wrap gap-2">

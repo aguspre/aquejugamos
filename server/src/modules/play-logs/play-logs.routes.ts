@@ -5,12 +5,14 @@ import {
   groupStatsParamsSchema,
   listPlayLogsQuerySchema,
   playLogIdParamsSchema,
+  updatePlayLogSchema,
 } from './play-logs.schemas.js';
 import {
   createPlayLog,
   deletePlayLog,
   getGroupStats,
   listPlayLogs,
+  updatePlayLog,
 } from './play-logs.service.js';
 
 export async function playLogRoutes(app: FastifyInstance): Promise<void> {
@@ -33,6 +35,13 @@ export async function playLogRoutes(app: FastifyInstance): Promise<void> {
     const { groupId } = groupStatsParamsSchema.parse(request.params);
     const stats = await getGroupStats(request.user.sub, groupId);
     return { stats };
+  });
+
+  app.patch('/:playLogId', async (request) => {
+    const { playLogId } = playLogIdParamsSchema.parse(request.params);
+    const input = updatePlayLogSchema.parse(request.body);
+    const playLog = await updatePlayLog(request.user.sub, playLogId, input);
+    return { playLog };
   });
 
   app.delete('/:playLogId', async (request, reply) => {

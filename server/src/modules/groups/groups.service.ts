@@ -474,3 +474,48 @@ export async function removeGroupMember(
 
   return { groupDeleted: false };
 }
+
+const GROUP_GAMES_LIMIT = 600;
+
+/**
+ * Juegos presentes en la ludoteca de cualquier miembro del grupo (cualquier estado).
+ * Sirve para registrar partidas con todo el catálogo disponible del grupo.
+ */
+export async function listGroupGames(userId: string, groupId: string) {
+  await assertGroupMember(userId, groupId);
+
+  const games = await prisma.game.findMany({
+    where: {
+      userGames: {
+        some: { user: { groupMemberships: { some: { groupId } } } },
+      },
+    },
+    select: {
+      id: true,
+      bggId: true,
+      name: true,
+      yearPublished: true,
+      imageUrl: true,
+      thumbnailUrl: true,
+      minPlayers: true,
+      maxPlayers: true,
+      playingTimeMinutes: true,
+      weight: true,
+      bggRating: true,
+      isExpansion: true,
+      userGames: {
+        where: { user: { groupMemberships: { some: { groupId } } } },
+        select: { userId: true },
+      },
+    },
+    orderBy: { name: 'asc' },
+    take: GROUP_GAMES_LIMIT,
+  });
+
+  return games.map(({ userGames, weight, bggRating, ...game }) => ({
+    ...game,
+    weight: weight !== null ? Number(weight) : null,
+    bggRating: bggRating !== null ? Number(bggRating) : null,
+    ownerIds: userGames.map((ug) => ug.userId),
+  }));
+}
