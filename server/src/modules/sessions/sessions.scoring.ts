@@ -165,6 +165,8 @@ export interface OwnerSummary {
   displayName: string;
   avatarUrl: string | null;
   bggUsername: string | null;
+  /** Idioma de la copia de este dueño para el juego (solo en contexto de dueños). */
+  language?: string | null;
 }
 
 export interface PoolGameInput {

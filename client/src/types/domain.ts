@@ -35,6 +35,8 @@ export interface UserSummary {
   bggUsername?: string;
   initials: string;
   accentColor: string;
+  /** Solo en listas de dueños: idioma de la copia de ese dueño para el juego. */
+  language?: string;
 }
 
 export interface GroupMember {
@@ -73,6 +75,7 @@ export interface LibraryGameItem extends Game {
   status: UserGameStatus;
   personalRating?: number;
   notes?: string;
+  language?: string;
 }
 
 export interface SessionGameItem extends Game {

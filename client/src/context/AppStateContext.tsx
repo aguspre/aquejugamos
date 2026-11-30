@@ -40,6 +40,7 @@ import {
   mapUserSummary,
   type ApiGroupStats,
 } from "../api/mappers";
+import type { GameLanguage } from "../utils/gameLanguage";
 import type {
   Game,
   GameSession,
@@ -98,6 +99,13 @@ export interface CreatePlayLogInput {
   players: PlayLogPlayer[];
 }
 
+export type LibraryItemPatch = Partial<
+  Pick<LibraryGameItem, "status" | "personalRating" | "notes">
+> & {
+  /** `null` borra el idioma de la copia. */
+  language?: GameLanguage | null;
+};
+
 export type UpdatePlayLogInput = Omit<
   CreatePlayLogInput,
   "sessionId" | "sessionTitle" | "groupId"
@@ -155,9 +163,7 @@ interface AppStateContextValue {
   ) => Promise<LibraryGameItem>;
   updateLibraryItem: (
     gameId: string,
-    patch: Partial<
-      Pick<LibraryGameItem, "status" | "personalRating" | "notes">
-    >,
+    patch: LibraryItemPatch,
   ) => Promise<void>;
   removeLibraryItem: (gameId: string) => Promise<void>;
   // Session actions
@@ -1086,9 +1092,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const updateLibraryItem = useCallback(
     async (
       gameId: string,
-      patch: Partial<
-        Pick<LibraryGameItem, "status" | "personalRating" | "notes">
-      >,
+      patch: LibraryItemPatch,
     ): Promise<void> => {
       ensureRegistered();
       const epoch = authEpochRef.current;
@@ -1097,7 +1101,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         prev.map((item) => {
           if (item.id === gameId) {
             previousItem = item;
-            return { ...item, ...patch };
+            const { language, ...rest } = patch;
+            return {
+              ...item,
+              ...rest,
+              ...(language !== undefined
+                ? { language: language ?? undefined }
+                : {}),
+            };
           }
           return item;
         }),
@@ -1107,6 +1118,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           status: patch.status,
           personalRating: patch.personalRating,
           notes: patch.notes,
+          language: patch.language,
         });
         if (authEpochRef.current === epoch && patch.status !== undefined) {
           statsCacheByGroupRef.current.clear();

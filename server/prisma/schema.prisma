@@ -156,6 +156,8 @@ model UserGame {
   status         UserGameStatus @default(owned)
   personalRating Decimal?       @map("personal_rating") @db.Decimal(4, 2)
   notes          String?        @db.Text
+  /// Idioma de la copia física (código: es, en, de, fr, pt, it, independent)
+  language       String?        @db.VarChar(24)
   createdAt      DateTime       @default(now()) @map("created_at")
   updatedAt      DateTime       @updatedAt @map("updated_at")
 

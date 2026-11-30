@@ -1,6 +1,7 @@
 import { Clock, Layers, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Game, UserGameStatus, UserSummary } from '../../types/domain';
+import { LanguageBadge } from '../ui/LanguageBadge';
 import { OwnerAvatarStack } from '../ui/OwnerAvatarStack';
 import { PlayerCountBadge } from '../ui/PlayerCountBadge';
 import { WeightIndicator } from '../ui/WeightIndicator';
@@ -10,6 +11,8 @@ interface GameCardProps {
   status?: UserGameStatus;
   personalRating?: number;
   owners?: UserSummary[];
+  /** Idioma de tu copia (ludoteca personal). */
+  language?: string;
   targetPlayers?: number;
   onSelect?: (game: Game) => void;
   headerAction?: ReactNode;
@@ -43,6 +46,7 @@ export function GameCard({
   status,
   personalRating,
   owners,
+  language,
   targetPlayers,
   onSelect,
   headerAction,
@@ -115,6 +119,11 @@ export function GameCard({
               ) : (
                 game.name
               )}
+              <LanguageBadge
+                language={language}
+                owners={owners}
+                className="ml-1.5 -translate-y-px"
+              />
             </h3>
             <p className="mt-0.5 text-xs text-ink-subtle num-tabular">
               {game.yearPublished > 0 ? game.yearPublished : 'Sin año'}
