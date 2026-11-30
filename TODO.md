@@ -10,8 +10,8 @@ Backlog de funcionalidades y correcciones pendientes para **¿A qué jugamos?**.
 - **Contexto:** En [GameDetailDrawer.tsx](client/src/components/game/GameDetailDrawer.tsx), el banner superior usa `aspect-[16/9] w-full`, lo que en pantallas desktop o imágenes verticales/grandes puede ocupar demasiada altura del drawer y dejar poco espacio visible para los detalles.
 - **Tareas:**
   - [x] Definir una altura máxima explícita para el contenedor de la imagen (ej. `max-h-56 sm:max-h-64` o `h-48 sm:h-56`) manteniendo `object-cover` (o `object-contain` con fondo desenfocado/sutil si conviene no recortar portadas cuadradas/verticales).
-  - [ ] Verificar que el botón de cierre, el badge de rating BGG y el tag de expansión sigan bien posicionados en mobile (bottom sheet) y desktop (side drawer).
-  - [ ] Revisar si existe otra vista detallada (ej. tarjetas en [SessionRoomPage.tsx](client/src/pages/SessionRoomPage.tsx) o [HistoryPage.tsx](client/src/pages/HistoryPage.tsx)) con el mismo problema.
+  - [x] Verificar que el botón de cierre, el badge de rating BGG y el tag de expansión sigan bien posicionados en mobile (bottom sheet) y desktop (side drawer). *(banner con altura fija `h-44 sm:h-52`; controles en posición absoluta)*
+  - [x] Revisar si existe otra vista detallada (ej. tarjetas en [SessionRoomPage.tsx](client/src/pages/SessionRoomPage.tsx) o [HistoryPage.tsx](client/src/pages/HistoryPage.tsx)) con el mismo problema. *(el resto usa miniaturas de tamaño fijo)*
 
 ---
 
