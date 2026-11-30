@@ -40,14 +40,14 @@ Backlog de funcionalidades y correcciones pendientes para **¿A qué jugamos?**.
 - **Contexto:** Los tokens de color están centralizados en [theme.css](client/src/styles/theme.css) usando Tailwind CSS v4 (`@theme`).
 - **Tareas:**
   - **Estilos y Tokens ([theme.css](client/src/styles/theme.css)):**
-    - [ ] Definir variante `@custom-variant dark (&:where(.dark, .dark *));` (o `prefers-color-scheme` + toggle manual con clase `.dark` en `<html>`).
-    - [ ] Definir overrides de variables CSS (`--color-canvas`, `--color-canvas-subtle`, `--color-canvas-deep`, `--color-surface`, `--color-border`, `--color-border-strong`, `--color-ink`, `--color-ink-muted`, `--color-ink-subtle`, sombras y acentos `forest`/`terracotta`/`ochre`/`teal` ajustados para contraste AA en oscuro).
+    - [x] Definir variante `@custom-variant dark (&:where(.dark, .dark *));` (o `prefers-color-scheme` + toggle manual con clase `.dark` en `<html>`).
+    - [x] Definir overrides de variables CSS (`--color-canvas`, `--color-canvas-subtle`, `--color-canvas-deep`, `--color-surface`, `--color-border`, `--color-border-strong`, `--color-ink`, `--color-ink-muted`, `--color-ink-subtle`, sombras y acentos `forest`/`terracotta`/`ochre`/`teal` ajustados para contraste AA en oscuro).
   - **Estado y Persistencia (`client/`):**
-    - [ ] Crear hook/contexto de tema (`light` | `dark` | `system`) persistido en `localStorage`.
-    - [ ] Script inline mínimo en `client/index.html` antes del bundle para evitar flash de tema claro (FOUC) al cargar.
-    - [ ] Agregar toggle de tema en [AppShell.tsx](client/src/components/layout/AppShell.tsx) (navbar/menú de usuario).
+    - [x] Crear hook/contexto de tema (`light` | `dark` | `system`) persistido en `localStorage`.
+    - [x] Script inline mínimo en `client/index.html` antes del bundle para evitar flash de tema claro (FOUC) al cargar.
+    - [x] Agregar toggle de tema en [AppShell.tsx](client/src/components/layout/AppShell.tsx) (navbar/menú de usuario).
   - **Auditoría de componentes:**
-    - [ ] Revisar clases hardcodeadas (`bg-white`, `text-black`, `bg-surface/95`, etc.) en páginas, modales, [DesignSystemPreview.tsx](client/src/pages/DesignSystemPreview.tsx) y skeletons para asegurar buen contraste.
+    - [x] Revisar clases hardcodeadas (`bg-white`, `text-black`, `bg-surface/95`, etc.) en páginas, modales, [DesignSystemPreview.tsx](client/src/pages/DesignSystemPreview.tsx) y skeletons para asegurar buen contraste.
 
 ---
 

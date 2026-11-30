@@ -19,6 +19,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAppState } from "../../context/AppStateContext";
 import { useAuth } from "../../context/AuthContext";
 import { GroupSwitcher } from "../groups/GroupSwitcher";
+import { ThemeToggle } from "../ui/ThemeToggle";
 import {
   ConnectionRetryState,
   PageLoadingSkeleton,
@@ -142,7 +143,7 @@ export function AppShell({ children }: AppShellProps) {
   return (
     <div className="min-h-dvh flex flex-col lg:flex-row">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-68 lg:shrink-0 lg:flex-col lg:fixed lg:inset-y-0 border-r border-border bg-[#FDFBF7]">
+      <aside className="hidden lg:flex lg:w-68 lg:shrink-0 lg:flex-col lg:fixed lg:inset-y-0 border-r border-border bg-sidebar">
         {/* Brand Header */}
         <div className="px-5 pt-6 pb-5">
           <NavLink to="/sessions" className="flex items-center gap-3 group">
@@ -250,6 +251,11 @@ export function AppShell({ children }: AppShellProps) {
             </button>
           </div>
         </nav>
+
+        {/* Theme toggle */}
+        <div className="px-4 pb-3 flex justify-center">
+          <ThemeToggle />
+        </div>
 
         {/* Powered by BGG Attribution (above User Footer) */}
         <div className="px-4 pb-3">
@@ -434,6 +440,7 @@ export function AppShell({ children }: AppShellProps) {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <ThemeToggle variant="compact" />
           {isAuthenticated ? (
             <>
               {backendUser?.isAdmin && (
