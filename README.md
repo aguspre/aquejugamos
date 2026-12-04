@@ -190,6 +190,6 @@ Ver [LICENSE](LICENSE).
 
 ## Deploy del backend en Vercel
 
-- Proyecto Vercel con *Root Directory* = `server/`. `server/vercel.json` redirige todo a `server/api/index.js`, que arranca la app Fastify compilada (`vercel-build` corre `prisma generate`, `prisma migrate deploy` con `DATABASE_URL_UNPOOLED` y `tsc`).
-- Variables en el proyecto del backend: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `JWT_SECRET`, credenciales de Firebase, `BGG_API_TOKEN` y **`CORS_ORIGIN`** = URL exacta del frontend (sin `/` final; varias separadas por coma; admite `*` por entrada para previews).
+- Proyecto Vercel con *Root Directory* = `server/`. `server/vercel.json` redirige todo a `server/api/index.js`, que arranca la app Fastify compilada (`vercel-build` corre `prisma generate`, `prisma migrate deploy` con `DATABASE_URL_UNPOOLED` solo en builds de producción —`VERCEL_ENV=production`— y `tsc`; los previews no tocan la base).
+- Variables en el proyecto del backend: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `JWT_SECRET`, credenciales de Firebase, `BGG_API_TOKEN` y **`CORS_ORIGIN`** = URL exacta del frontend (sin `/` final; varias separadas por coma; admite `*` por entrada para previews; acotalo al scope del equipo, ej. `https://miapp-*-miequipo.vercel.app`).
 - Variable en el proyecto del frontend: `VITE_API_BASE_URL` = URL del backend. Se lee en build: hay que redeployar el front tras cambiarla.
