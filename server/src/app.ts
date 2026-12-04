@@ -38,12 +38,25 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   registerTelemetryAndCompression(app);
 
-  const allowedOrigins = env.CORS_ORIGIN.split(',')
+  // CORS_ORIGIN: orígenes separados por coma. Se admite un comodín por entrada
+  // (p. ej. https://aquejugamos-*.vercel.app para previews de Vercel).
+  const originEntries = env.CORS_ORIGIN.split(',')
     .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter((origin) => Boolean(origin) && origin !== '*');
+  const allowedOrigins: (string | RegExp)[] = originEntries.map((entry) =>
+    entry.includes('*')
+      ? new RegExp(
+          `^${entry
+            .split('*')
+            .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+            .join('[a-z0-9-]+')}$`,
+          'i',
+        )
+      : entry,
+  );
 
   await app.register(cors, {
-    origin: allowedOrigins.length <= 1 ? allowedOrigins[0] ?? false : allowedOrigins,
+    origin: allowedOrigins.length === 0 ? false : allowedOrigins,
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: [
       'Content-Type',
