@@ -152,12 +152,12 @@ export function CreateSessionModal({
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-forest-600">
+            <span className="text-xs font-bold text-forest-600">
               Organizar mesa
             </span>
             <h2
               id="create-session-title"
-              className="font-[var(--font-display)] text-xl font-bold text-ink"
+              className="font-display text-xl font-semibold text-ink"
             >
               Nueva Juntada
             </h2>
@@ -191,7 +191,7 @@ export function CreateSessionModal({
           <div className="space-y-1.5">
             <label
               htmlFor="session-title-input"
-              className="block text-xs font-bold uppercase tracking-wider text-ink-muted"
+              className="block text-xs font-bold text-ink-muted"
             >
               Título de la juntada
             </label>
@@ -213,7 +213,7 @@ export function CreateSessionModal({
             <div className="space-y-1.5">
               <label
                 htmlFor="session-date-input"
-                className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-ink-muted"
+                className="flex items-center gap-1 text-xs font-bold text-ink-muted"
               >
                 <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                 Fecha y hora
@@ -231,7 +231,7 @@ export function CreateSessionModal({
             <div className="space-y-1.5">
               <label
                 htmlFor="session-location-input"
-                className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-ink-muted"
+                className="flex items-center gap-1 text-xs font-bold text-ink-muted"
               >
                 <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                 Lugar
@@ -249,7 +249,7 @@ export function CreateSessionModal({
 
           {/* Group or Direct Link */}
           <div className="space-y-2">
-            <span className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-ink-muted">
+            <span className="flex items-center gap-1 text-xs font-bold text-ink-muted">
               <Users className="h-3.5 w-3.5" aria-hidden="true" />
               Grupo o invitación
             </span>
@@ -357,7 +357,7 @@ export function CreateSessionModal({
 
           {/* Voting Mode */}
           <div className="space-y-2">
-            <span className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-ink-muted">
+            <span className="flex items-center gap-1 text-xs font-bold text-ink-muted">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               Regla de votación
             </span>

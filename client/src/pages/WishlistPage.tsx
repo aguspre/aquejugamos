@@ -154,7 +154,7 @@ export function WishlistPage() {
 
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <h1 className="font-[var(--font-display)] text-3xl font-bold tracking-tight text-ink">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">
             Wishlist
           </h1>
           <p className="text-sm text-ink-muted">
@@ -216,7 +216,7 @@ export function WishlistPage() {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-ochre-50 text-ochre-700">
             <Gift className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h2 className="font-[var(--font-display)] text-xl font-bold text-ink">Tu wishlist está vacía</h2>
+          <h2 className="font-display text-xl font-semibold text-ink">Tu wishlist está vacía</h2>
           <p className="mx-auto max-w-md text-sm text-ink-muted">
             Buscá un juego en BoardGameGeek o pegá el link de una tienda (Mercado Libre, tu tienda
             favorita…) y guardamos el nombre, la foto y el precio.

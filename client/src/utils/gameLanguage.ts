@@ -12,15 +12,15 @@ export type GameLanguage = (typeof GAME_LANGUAGES)[number];
 
 export const GAME_LANGUAGE_META: Record<
   GameLanguage,
-  { short: string; label: string }
+  { short: string; label: string; flag: string }
 > = {
-  es: { short: 'ES', label: 'Español' },
-  en: { short: 'EN', label: 'Inglés' },
-  de: { short: 'DE', label: 'Alemán' },
-  fr: { short: 'FR', label: 'Francés' },
-  pt: { short: 'PT', label: 'Portugués' },
-  it: { short: 'IT', label: 'Italiano' },
-  independent: { short: 'Indep.', label: 'Independiente del idioma' },
+  es: { short: 'ES', label: 'Español', flag: '🇪🇸' },
+  en: { short: 'EN', label: 'Inglés', flag: '🇬🇧' },
+  de: { short: 'DE', label: 'Alemán', flag: '🇩🇪' },
+  fr: { short: 'FR', label: 'Francés', flag: '🇫🇷' },
+  pt: { short: 'PT', label: 'Portugués', flag: '🇵🇹' },
+  it: { short: 'IT', label: 'Italiano', flag: '🇮🇹' },
+  independent: { short: 'Indep.', label: 'Independiente del idioma', flag: '🌐' },
 };
 
 export function isGameLanguage(value: unknown): value is GameLanguage {

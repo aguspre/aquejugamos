@@ -131,7 +131,7 @@ export function createTabletopArt(spec: ArtSpec): string {
     <circle cx="290" cy="24" r="76" fill="#FFFFFF" opacity="0.06"/>
     ${buildMotifSvg(spec)}
     <rect x="16" y="162" width="66" height="20" rx="10" fill="#1F2421" opacity="0.28"/>
-    <text x="49" y="176" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="700" letter-spacing="0.08em" fill="${spec.ink}" opacity="0.92">${spec.tag}</text>
+    <text x="49" y="176" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="700" letter-spacing="0.01em" fill="${spec.ink}" opacity="0.92">${spec.tag}</text>
   </svg>`;
 
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;

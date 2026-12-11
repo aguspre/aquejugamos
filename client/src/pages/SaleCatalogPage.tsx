@@ -4,13 +4,14 @@ import { GuestLockedView } from '../components/auth/GuestLockedView';
 import { LibrarySectionNav } from '../components/library/LibrarySectionNav';
 import { SaleEditorSheet } from '../components/library/SaleEditorSheet';
 import { ShareLinkPanel } from '../components/library/ShareLinkPanel';
-import { LanguageBadge } from '../components/ui/LanguageBadge';
+import { SaleLanguageDetail } from '../components/library/SaleLanguageDetail';
 import { PageLoadingSkeleton } from '../components/ui/PageLoadingSkeleton';
 import { Sheet } from '../components/ui/Sheet';
 import { useAppState } from '../context/AppStateContext';
 import { useAuth } from '../context/AuthContext';
 import type { LibraryGameItem } from '../types/domain';
-import { formatPrice, saleConditionLabel } from '../utils/sale';
+import { isGameLanguage } from '../utils/gameLanguage';
+import { formatPrice, saleConditionLabel, saleGameTitle } from '../utils/sale';
 
 function normalize(text: string) {
   return text
@@ -48,7 +49,8 @@ export function SaleCatalogPage() {
     () =>
       library
         .filter((game) => game.forSale && game.status === 'owned')
-        .sort((a, b) => a.name.localeCompare(b.name, 'es')),
+        .map((game) => ({ game, title: saleGameTitle(game.name, game.nameEs, game.language) }))
+        .sort((a, b) => a.title.localeCompare(b.title, 'es')),
     [library],
   );
 
@@ -56,13 +58,13 @@ export function SaleCatalogPage() {
     const query = normalize(pickerQuery.trim());
     return library
       .filter((game) => game.status === 'owned' && !game.forSale)
-      .filter((game) => !query || normalize(game.name).includes(query))
+      .filter((game) => !query || normalize(`${game.name} ${game.nameEs ?? ''}`).includes(query))
       .sort((a, b) => a.name.localeCompare(b.name, 'es'));
   }, [library, pickerQuery]);
 
   const totals = useMemo(() => {
     const byCurrency = new Map<string, number>();
-    for (const game of forSale) {
+    for (const { game } of forSale) {
       if (game.salePrice == null) continue;
       const currency = game.saleCurrency ?? 'ARS';
       byCurrency.set(currency, (byCurrency.get(currency) ?? 0) + game.salePrice);
@@ -107,7 +109,7 @@ export function SaleCatalogPage() {
 
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <h1 className="font-[var(--font-display)] text-3xl font-bold tracking-tight text-ink">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">
             Catálogo de venta
           </h1>
           <p className="text-sm text-ink-muted">
@@ -163,7 +165,7 @@ export function SaleCatalogPage() {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-forest-50 text-forest-700">
             <Tag className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h2 className="font-[var(--font-display)] text-xl font-bold text-ink">Todavía no publicaste juegos</h2>
+          <h2 className="font-display text-xl font-semibold text-ink">Todavía no publicaste juegos</h2>
           <p className="mx-auto max-w-md text-sm text-ink-muted">
             Tocá <strong>Poner un juego en venta</strong>, elegí uno de tu colección y cargale precio y
             estado. También podés hacerlo desde la ficha de cada juego en Mis juegos.
@@ -171,7 +173,7 @@ export function SaleCatalogPage() {
         </div>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {forSale.map((game) => {
+          {forSale.map(({ game, title }) => {
             const price = formatPrice(game.salePrice, game.saleCurrency);
             const condition = saleConditionLabel(game.saleCondition);
             return (
@@ -179,7 +181,7 @@ export function SaleCatalogPage() {
                 {game.thumbnailUrl || game.imageUrl ? (
                   <img
                     src={game.thumbnailUrl || game.imageUrl}
-                    alt={`Portada de ${game.name}`}
+                    alt={`Portada de ${title}`}
                     loading="lazy"
                     className="h-20 w-20 shrink-0 rounded-xl border border-border bg-canvas-subtle object-cover"
                   />
@@ -189,11 +191,13 @@ export function SaleCatalogPage() {
                   </span>
                 )}
                 <div className="min-w-0 flex-1 space-y-1">
-                  <h3 className="text-sm font-bold leading-snug text-ink line-clamp-2">
-                    {game.name}
-                    <LanguageBadge language={game.language} className="ml-1.5 -translate-y-px" />
-                  </h3>
-                  {condition && <p className="text-xs text-ink-muted">{condition}</p>}
+                  <h3 className="text-sm font-bold leading-snug text-ink line-clamp-2">{title}</h3>
+                  {(condition || isGameLanguage(game.language)) && (
+                    <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted">
+                      {condition && <span>{condition}</span>}
+                      <SaleLanguageDetail language={game.language} />
+                    </p>
+                  )}
                   <p className="text-base font-extrabold text-ink num-tabular">
                     {price ?? <span className="text-sm font-semibold text-ink-muted">Consultar precio</span>}
                   </p>
@@ -201,7 +205,7 @@ export function SaleCatalogPage() {
                 <button
                   type="button"
                   onClick={() => setEditingId(game.id)}
-                  aria-label={`Editar publicación de ${game.name}`}
+                  aria-label={`Editar publicación de ${title}`}
                   className="inline-flex h-10 w-10 shrink-0 items-center justify-center self-start rounded-xl text-ink-muted hover:bg-canvas-subtle hover:text-ink"
                 >
                   <Pencil className="h-4 w-4" aria-hidden="true" />
@@ -261,7 +265,8 @@ export function SaleCatalogPage() {
                   )}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-ink">{game.name}</span>
-                    <span className="block text-xs text-ink-subtle num-tabular">
+                    <span className="block truncate text-xs text-ink-subtle num-tabular">
+                      {game.nameEs ? `${game.nameEs} · ` : ''}
                       {game.yearPublished > 0 ? game.yearPublished : 'Sin año'}
                     </span>
                   </span>

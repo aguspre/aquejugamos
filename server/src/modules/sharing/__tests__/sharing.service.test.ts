@@ -66,6 +66,27 @@ describe('links públicos', () => {
     expect(catalog.owner).toEqual({ displayName: 'Agus', avatarUrl: null });
   });
 
+  it('el catálogo devuelve el idioma y el nombre en español de cada copia', async () => {
+    userFindUnique.mockResolvedValue(OWNER);
+    userGameFindMany.mockResolvedValue([
+      {
+        salePrice: null,
+        saleCurrency: 'ARS',
+        saleCondition: 'good',
+        saleNotes: null,
+        saleListedAt: null,
+        language: 'en',
+        nameEs: 'El gato en la caja',
+        game: null,
+      },
+    ]);
+
+    const catalog = await getPublicSaleCatalog('SaleTokenDemo123');
+
+    expect(userGameFindMany.mock.calls[0]![0].select).toMatchObject({ language: true, nameEs: true });
+    expect(catalog.items[0]).toMatchObject({ language: 'en', nameEs: 'El gato en la caja' });
+  });
+
   it('la wishlist pública no pide ni devuelve las notas privadas', async () => {
     userFindUnique.mockResolvedValue(OWNER);
     wishlistFindMany.mockResolvedValue([

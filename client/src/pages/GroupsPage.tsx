@@ -203,10 +203,10 @@ export function GroupsPage() {
       {/* Header */}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <span className="text-xs font-bold uppercase tracking-wider text-forest-600">
+          <span className="text-xs font-bold text-forest-600">
             Mesas habituales
           </span>
-          <h1 className="font-[var(--font-display)] text-3xl sm:text-4xl font-bold tracking-tight text-ink">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-ink">
             Mis Grupos
           </h1>
           <p className="text-sm sm:text-base text-ink-muted max-w-xl">
@@ -274,7 +274,7 @@ export function GroupsPage() {
             <Users className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="space-y-1">
-            <h2 className="font-[var(--font-display)] text-2xl font-bold text-ink">
+            <h2 className="font-display text-2xl font-semibold text-ink">
               Todavía no estás en ningún grupo
             </h2>
             <p className="text-sm text-ink-muted max-w-md mx-auto">
@@ -308,7 +308,7 @@ export function GroupsPage() {
             className="lg:col-span-5 space-y-3"
             aria-label="Lista de tus grupos"
           >
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-ink-subtle">
+            <h2 className="text-xs font-bold text-ink-subtle">
               Tus grupos ({groups.length})
             </h2>
 
@@ -346,7 +346,7 @@ export function GroupsPage() {
                             </span>
                           )}
                         </div>
-                        <h3 className="font-[var(--font-display)] text-lg font-bold text-ink truncate">
+                        <h3 className="font-display text-lg font-semibold text-ink truncate">
                           {group.name}
                         </h3>
                       </div>
@@ -380,7 +380,7 @@ export function GroupsPage() {
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-forest-600">
+                  <span className="text-xs font-bold text-forest-600">
                     Gestión del grupo
                   </span>
                   {selectedGroup.id === activeGroupId && (
@@ -390,7 +390,7 @@ export function GroupsPage() {
                     </span>
                   )}
                 </div>
-                <h2 className="mt-1 font-[var(--font-display)] text-2xl sm:text-3xl font-bold text-ink">
+                <h2 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-ink">
                   {selectedGroup.name}
                 </h2>
               </div>
@@ -458,7 +458,7 @@ export function GroupsPage() {
             <div className="rounded-2xl border border-forest-200 bg-forest-50/60 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-forest-900">
+                  <h3 className="text-xs font-bold text-forest-900">
                     Invitar amigos al grupo
                   </h3>
                   <p className="text-xs text-forest-700">
@@ -532,7 +532,7 @@ export function GroupsPage() {
             {/* Members Roster */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-ink-subtle">
+                <h3 className="text-xs font-bold text-ink-subtle">
                   Miembros y aporte a la ludoteca
                 </h3>
                 <span className="text-[11px] text-ink-subtle">
@@ -691,12 +691,12 @@ export function GroupsPage() {
           >
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-forest-600">
+                <span className="text-xs font-bold text-forest-600">
                   Nuevo espacio compartido
                 </span>
                 <h2
                   id="create-group-title"
-                  className="font-[var(--font-display)] text-xl font-bold text-ink"
+                  className="font-display text-xl font-semibold text-ink"
                 >
                   Crear grupo de juegos
                 </h2>
@@ -721,7 +721,7 @@ export function GroupsPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="new-group-name"
-                className="block text-xs font-bold uppercase tracking-wider text-ink-muted"
+                className="block text-xs font-bold text-ink-muted"
               >
                 Nombre del grupo
               </label>
@@ -783,12 +783,12 @@ export function GroupsPage() {
           >
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-forest-600">
+                <span className="text-xs font-bold text-forest-600">
                   Invitación
                 </span>
                 <h2
                   id="join-group-title"
-                  className="font-[var(--font-display)] text-xl font-bold text-ink"
+                  className="font-display text-xl font-semibold text-ink"
                 >
                   Unirme con código
                 </h2>
@@ -813,7 +813,7 @@ export function GroupsPage() {
             <div className="space-y-2">
               <label
                 htmlFor="join-group-code"
-                className="block text-xs font-bold uppercase tracking-wider text-ink-muted"
+                className="block text-xs font-bold text-ink-muted"
               >
                 Código del grupo
               </label>

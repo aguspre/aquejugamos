@@ -209,7 +209,7 @@ export function AuthForm({
 
           <div className="relative flex items-center py-0.5">
             <span className="flex-1 border-t border-border" />
-            <span className="px-3 text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
+            <span className="px-3 text-xs font-semibold text-ink-subtle">
               o con tu email
             </span>
             <span className="flex-1 border-t border-border" />

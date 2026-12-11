@@ -26,6 +26,7 @@ function updatedRow(data: Record<string, unknown>) {
     personalRating: null,
     notes: null,
     language: null,
+    nameEs: null,
     forSale: false,
     salePrice: null,
     saleCurrency: 'ARS',
@@ -101,5 +102,19 @@ describe('catálogo de venta en la ludoteca', () => {
     expect(updateLibraryItemSchema.safeParse({ salePrice: 0 }).success).toBe(false);
     expect(updateLibraryItemSchema.safeParse({ saleCurrency: 'pesos' }).success).toBe(false);
     expect(updateLibraryItemSchema.safeParse({ saleCondition: 'roto' }).success).toBe(false);
+  });
+
+  it('guarda, borra o deja intacto el nombre en español', async () => {
+    findUniqueMock.mockResolvedValue({ gameId: GAME, status: UserGameStatus.owned, forSale: true });
+
+    const saved = await updateUserLibraryItem(USER, GAME, { nameEs: 'El gato en la caja' });
+    expect(updateMock.mock.calls[0]![0].data.nameEs).toBe('El gato en la caja');
+    expect(saved.nameEs).toBe('El gato en la caja');
+
+    await updateUserLibraryItem(USER, GAME, { nameEs: null });
+    expect(updateMock.mock.calls[1]![0].data).toHaveProperty('nameEs', null);
+
+    await updateUserLibraryItem(USER, GAME, { salePrice: 1000 });
+    expect(updateMock.mock.calls[2]![0].data).not.toHaveProperty('nameEs');
   });
 });

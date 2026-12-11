@@ -105,6 +105,7 @@ export type LibraryItemPatch = Partial<
     | "status"
     | "personalRating"
     | "notes"
+    | "nameEs"
     | "forSale"
     | "salePrice"
     | "saleCurrency"
@@ -1133,6 +1134,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           personalRating: patch.personalRating,
           notes: patch.notes,
           language: patch.language,
+          nameEs: patch.nameEs,
           forSale: patch.forSale,
           salePrice: patch.salePrice,
           saleCurrency: patch.saleCurrency,
