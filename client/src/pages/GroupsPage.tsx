@@ -20,6 +20,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { GuestLockedView } from "../components/auth/GuestLockedView";
+import { ManagedMembersSection } from "../components/groups/ManagedMembersSection";
 import { OwnerAvatarStack } from "../components/ui/OwnerAvatarStack";
 import { PageLoadingSkeleton } from "../components/ui/PageLoadingSkeleton";
 import { UserAvatar } from "../components/ui/UserAvatar";
@@ -58,6 +59,10 @@ export function GroupsPage() {
   const [copiedType, setCopiedType] = useState<"code" | "link" | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // Grupo para el que se pidió confirmar la salida (última persona con cuenta).
+  const [confirmLeaveGroupId, setConfirmLeaveGroupId] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!selectedGroupId && activeGroupId) {
@@ -173,6 +178,28 @@ export function GroupsPage() {
     (m) => m.user.id === currentUser.id,
   );
   const isAdmin = myMembership?.role === "admin";
+  const isLastRealMember =
+    selectedGroup?.members.filter((m) => !m.isManaged).length === 1;
+  const managedMembersCount =
+    selectedGroup?.members.filter((m) => m.isManaged).length ?? 0;
+  const confirmingLeave =
+    isLastRealMember &&
+    selectedGroup !== null &&
+    confirmLeaveGroupId === selectedGroup.id;
+
+  const leaveSelectedGroup = () => {
+    if (!selectedGroup) return;
+    const { id, name } = selectedGroup;
+    setConfirmLeaveGroupId(null);
+    void handleSafeAction(async () => {
+      await removeGroupMember(id, currentUser.id);
+      showToast(
+        isLastRealMember
+          ? `Saliste y se eliminó el grupo "${name}".`
+          : `Saliste del grupo "${name}".`,
+      );
+    });
+  };
   const groupSessionsCount = selectedGroup
     ? sessions.filter((s) => s.groupId === selectedGroup.id).length
     : 0;
@@ -317,6 +344,10 @@ export function GroupsPage() {
                 const isSelected = group.id === selectedGroup.id;
                 const isActive = group.id === activeGroupId;
                 const gamesCount = getGroupGameCount(group.id);
+                const realMembers = group.members.filter((m) => !m.isManaged);
+                const managedCount = group.members.filter(
+                  (m) => m.isManaged && !m.archived,
+                ).length;
                 const myRole = group.members.find(
                   (m) => m.user.id === currentUser.id,
                 )?.role;
@@ -358,14 +389,19 @@ export function GroupsPage() {
 
                     <div className="mt-3 flex items-center justify-between gap-3">
                       <OwnerAvatarStack
-                        owners={group.members.map((m) => m.user)}
+                        owners={group.members
+                          .filter((m) => !m.archived)
+                          .map((m) => m.user)}
                         maxVisible={4}
                         showNames={false}
                       />
                       <span className="text-xs font-semibold text-ink-muted num-tabular">
-                        {group.members.length}{" "}
-                        {group.members.length === 1 ? "miembro" : "miembros"} ·{" "}
-                        {gamesCount} juegos
+                        {realMembers.length}{" "}
+                        {realMembers.length === 1 ? "miembro" : "miembros"}
+                        {managedCount > 0
+                          ? ` + ${managedCount} sin cuenta`
+                          : ""}{" "}
+                        · {gamesCount} juegos
                       </span>
                     </div>
                   </button>
@@ -431,7 +467,7 @@ export function GroupsPage() {
                   Miembros
                 </span>
                 <p className="mt-1 text-xl font-extrabold text-ink num-tabular">
-                  {selectedGroup.members.length}
+                  {selectedGroup.members.filter((m) => !m.isManaged).length}
                 </p>
               </div>
               <div className="rounded-2xl border border-border bg-canvas/70 p-3">
@@ -541,132 +577,202 @@ export function GroupsPage() {
               </div>
 
               <ul className="divide-y divide-border rounded-2xl border border-border bg-canvas/40">
-                {selectedGroup.members.map((member) => {
-                  const isMe = member.user.id === currentUser.id;
-                  const ownedCount = getUserOwnedGameCount(member.user.id);
+                {selectedGroup.members
+                  .filter((m) => !m.isManaged)
+                  .map((member) => {
+                    const isMe = member.user.id === currentUser.id;
+                    const ownedCount = getUserOwnedGameCount(member.user.id);
 
-                  return (
-                    <li
-                      key={member.user.id}
-                      className="flex flex-wrap items-center justify-between gap-3 p-3.5"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <UserAvatar
-                          user={member.user}
-                          className="h-10 w-10 text-xs shadow-2xs"
-                        />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p className="text-sm font-bold text-ink truncate">
-                              {member.user.displayName}
-                              {isMe && (
-                                <span className="ml-1 text-xs font-medium text-ink-subtle">
-                                  (vos)
-                                </span>
-                              )}
+                    return (
+                      <li
+                        key={member.user.id}
+                        className="flex flex-wrap items-center justify-between gap-3 p-3.5"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <UserAvatar
+                            user={member.user}
+                            className="h-10 w-10 text-xs shadow-2xs"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="text-sm font-bold text-ink truncate">
+                                {member.user.displayName}
+                                {isMe && (
+                                  <span className="ml-1 text-xs font-medium text-ink-subtle">
+                                    (vos)
+                                  </span>
+                                )}
+                              </p>
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  member.role === "admin"
+                                    ? "bg-ochre-50 text-ochre-700 border border-ochre-100"
+                                    : "bg-canvas-deep text-ink-muted"
+                                }`}
+                              >
+                                {member.role === "admin" ? (
+                                  <ShieldCheck
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <Shield
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                {member.role === "admin" ? "Admin" : "Miembro"}
+                              </span>
+                            </div>
+                            <p className="text-xs text-ink-subtle num-tabular">
+                              {member.user.bggUsername
+                                ? `@${member.user.bggUsername} · `
+                                : ""}
+                              Aporta{" "}
+                              <strong className="text-ink-muted">
+                                {ownedCount}
+                              </strong>{" "}
+                              juegos
                             </p>
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                member.role === "admin"
-                                  ? "bg-ochre-50 text-ochre-700 border border-ochre-100"
-                                  : "bg-canvas-deep text-ink-muted"
-                              }`}
-                            >
-                              {member.role === "admin" ? (
-                                <ShieldCheck
-                                  className="h-3 w-3"
-                                  aria-hidden="true"
-                                />
-                              ) : (
-                                <Shield
-                                  className="h-3 w-3"
-                                  aria-hidden="true"
-                                />
-                              )}
-                              {member.role === "admin" ? "Admin" : "Miembro"}
-                            </span>
                           </div>
-                          <p className="text-xs text-ink-subtle num-tabular">
-                            {member.user.bggUsername
-                              ? `@${member.user.bggUsername} · `
-                              : ""}
-                            Aporta{" "}
-                            <strong className="text-ink-muted">
-                              {ownedCount}
-                            </strong>{" "}
-                            juegos
-                          </p>
                         </div>
-                      </div>
 
-                      {/* Member Actions */}
-                      <div className="flex items-center gap-1.5">
-                        {isAdmin && !isMe && (
-                          <>
+                        {/* Member Actions */}
+                        <div className="flex items-center gap-1.5">
+                          {isAdmin && !isMe && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleSafeAction(() =>
+                                    toggleMemberRole(
+                                      selectedGroup.id,
+                                      member.user.id,
+                                    ),
+                                  )
+                                }
+                                className="inline-flex min-h-8 items-center rounded-lg border border-border bg-surface px-2.5 text-[11px] font-bold text-ink-muted hover:border-border-strong hover:text-ink transition"
+                              >
+                                {member.role === "admin"
+                                  ? "Quitar admin"
+                                  : "Hacer admin"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleSafeAction(() =>
+                                    removeGroupMember(
+                                      selectedGroup.id,
+                                      member.user.id,
+                                    ),
+                                  )
+                                }
+                                aria-label={`Quitar a ${member.user.displayName}`}
+                                title="Quitar del grupo"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-ink-subtle hover:border-terracotta-200 hover:bg-terracotta-50 hover:text-terracotta-600 transition"
+                              >
+                                <UserMinus
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            </>
+                          )}
+
+                          {isMe && (
                             <button
                               type="button"
                               onClick={() =>
-                                void handleSafeAction(() =>
-                                  toggleMemberRole(
-                                    selectedGroup.id,
-                                    member.user.id,
-                                  ),
-                                )
+                                isLastRealMember
+                                  ? setConfirmLeaveGroupId(selectedGroup.id)
+                                  : leaveSelectedGroup()
                               }
-                              className="inline-flex min-h-8 items-center rounded-lg border border-border bg-surface px-2.5 text-[11px] font-bold text-ink-muted hover:border-border-strong hover:text-ink transition"
-                            >
-                              {member.role === "admin"
-                                ? "Quitar admin"
-                                : "Hacer admin"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handleSafeAction(() =>
-                                  removeGroupMember(
-                                    selectedGroup.id,
-                                    member.user.id,
-                                  ),
-                                )
+                              aria-expanded={
+                                isLastRealMember ? confirmingLeave : undefined
                               }
-                              aria-label={`Quitar a ${member.user.displayName}`}
-                              title="Quitar del grupo"
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-ink-subtle hover:border-terracotta-200 hover:bg-terracotta-50 hover:text-terracotta-600 transition"
+                              aria-controls={
+                                isLastRealMember
+                                  ? "leave-group-warning"
+                                  : undefined
+                              }
+                              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-[11px] font-bold text-terracotta-600 hover:bg-terracotta-50 transition"
                             >
-                              <UserMinus
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
+                              <LogOut className="h-3 w-3" aria-hidden="true" />
+                              Salir
                             </button>
-                          </>
-                        )}
-
-                        {isMe && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleSafeAction(async () => {
-                                await removeGroupMember(
-                                  selectedGroup.id,
-                                  currentUser.id,
-                                );
-                                showToast(
-                                  `Saliste del grupo "${selectedGroup.name}".`,
-                                );
-                              })
-                            }
-                            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-[11px] font-bold text-terracotta-600 hover:bg-terracotta-50 transition"
-                          >
-                            <LogOut className="h-3 w-3" aria-hidden="true" />
-                            Salir
-                          </button>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
               </ul>
+
+              {confirmingLeave && (
+                <div
+                  id="leave-group-warning"
+                  role="alert"
+                  className="space-y-3 rounded-2xl border border-terracotta-200 bg-terracotta-50 p-4"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertCircle
+                      className="mt-0.5 h-4 w-4 shrink-0 text-terracotta-600"
+                      aria-hidden="true"
+                    />
+                    <div className="space-y-1 text-xs text-terracotta-700">
+                      <p className="font-bold">
+                        Sos la última persona con cuenta en &quot;
+                        {selectedGroup.name}&quot;. Si salís, el grupo se
+                        elimina.
+                      </p>
+                      {managedMembersCount > 0 ? (
+                        <p>
+                          También se borran sus {managedMembersCount}{" "}
+                          {managedMembersCount === 1
+                            ? "miembro sin cuenta"
+                            : "miembros sin cuenta"}
+                          . Las partidas en las que participaste quedan en tu
+                          historial como personales, pero sin esos jugadores (ni
+                          sus puntajes o victorias). Las juntadas recurrentes
+                          del grupo dejan de repetirse.
+                        </p>
+                      ) : (
+                        <p>
+                          Las partidas en las que participaste quedan en tu
+                          historial como personales. Las juntadas recurrentes
+                          del grupo dejan de repetirse.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button
+                      type="button"
+                      autoFocus
+                      onClick={() => setConfirmLeaveGroupId(null)}
+                      className="inline-flex min-h-9 items-center rounded-xl border border-border bg-surface px-3.5 text-xs font-bold text-ink hover:border-border-strong transition"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={leaveSelectedGroup}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-terracotta-600 px-3.5 text-xs font-bold text-white hover:bg-terracotta-700 transition"
+                    >
+                      <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                      Salir y eliminar el grupo
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
+
+            <ManagedMembersSection
+              key={selectedGroup.id}
+              groupId={selectedGroup.id}
+              members={selectedGroup.members}
+              isAdmin={isAdmin}
+              onFeedback={showToast}
+            />
           </section>
         </div>
       )}

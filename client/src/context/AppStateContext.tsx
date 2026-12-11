@@ -160,6 +160,16 @@ interface AppStateContextValue {
   regenerateInviteCode: (groupId: string) => Promise<string>;
   toggleMemberRole: (groupId: string, userId: string) => Promise<void>;
   removeGroupMember: (groupId: string, userId: string) => Promise<void>;
+  /** Crea un miembro sin cuenta en el grupo y devuelve su perfil. */
+  createManagedMember: (
+    groupId: string,
+    displayName: string,
+  ) => Promise<UserSummary>;
+  updateManagedMember: (
+    groupId: string,
+    userId: string,
+    patch: { displayName?: string; archived?: boolean },
+  ) => Promise<void>;
   getUserOwnedGameCount: (userId: string) => number;
   getGroupGameCount: (groupId: string) => number;
   // Library & BGG actions
@@ -889,6 +899,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }
     for (const group of groups) {
       for (const m of group.members) {
+        if (m.archived) continue;
         map.set(m.user.id, m.user);
       }
     }
@@ -1043,6 +1054,45 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       }
     },
     [ensureRegistered, currentUser.id, activeGroupId],
+  );
+
+  const createManagedMember = useCallback(
+    async (groupId: string, displayName: string): Promise<UserSummary> => {
+      ensureRegistered();
+      const epoch = authEpochRef.current;
+      const { group, member } = await groupsApi.createManagedMember(
+        groupId,
+        displayName.trim(),
+      );
+      const mapped = mapGroup(group);
+      const user = mapUserSummary({ ...member.user, isManaged: true });
+      if (authEpochRef.current !== epoch) return user;
+      statsCacheByGroupRef.current.delete(groupId);
+      setGroups((prev) => prev.map((g) => (g.id === groupId ? mapped : g)));
+      return user;
+    },
+    [ensureRegistered],
+  );
+
+  const updateManagedMember = useCallback(
+    async (
+      groupId: string,
+      userId: string,
+      patch: { displayName?: string; archived?: boolean },
+    ): Promise<void> => {
+      ensureRegistered();
+      const epoch = authEpochRef.current;
+      const { group } = await groupsApi.updateManagedMember(
+        groupId,
+        userId,
+        patch,
+      );
+      if (authEpochRef.current !== epoch) return;
+      statsCacheByGroupRef.current.delete(groupId);
+      const mapped = mapGroup(group);
+      setGroups((prev) => prev.map((g) => (g.id === groupId ? mapped : g)));
+    },
+    [ensureRegistered],
   );
 
   // =========================================================================
@@ -1943,6 +1993,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         regenerateInviteCode,
         toggleMemberRole,
         removeGroupMember,
+        createManagedMember,
+        updateManagedMember,
         getUserOwnedGameCount,
         getGroupGameCount,
         syncWithBgg,

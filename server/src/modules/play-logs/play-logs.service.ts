@@ -179,10 +179,21 @@ async function assertCanManagePlayLog(
   throw forbidden(forbiddenMessage, forbiddenCode);
 }
 
-async function assertPlayersExist(playerIds: string[]): Promise<void> {
+/**
+ * Verifica que los jugadores existan. Para miembros sin cuenta (perfiles
+ * administrados) que se suman a la partida exige además que no estén archivados
+ * y que pertenezcan al grupo de la partida; en partidas sin grupo, que quien
+ * registra sea miembro del grupo de ese perfil.
+ */
+async function assertPlayersExist(
+  actorId: string,
+  groupId: string | null,
+  playerIds: string[],
+  alreadyInLog: string[] = [],
+): Promise<void> {
   const existingUsers = await prisma.user.findMany({
     where: { id: { in: playerIds } },
-    select: { id: true },
+    select: { id: true, isManaged: true, managedGroupId: true, archivedAt: true },
   });
 
   if (existingUsers.length !== playerIds.length) {
@@ -192,6 +203,31 @@ async function assertPlayersExist(playerIds: string[]): Promise<void> {
       'INVALID_PLAYER_IDS',
     );
   }
+
+  const kept = new Set(alreadyInLog);
+  const newManaged = existingUsers.filter((u) => u.isManaged && !kept.has(u.id));
+  if (newManaged.length === 0) return;
+
+  const invalidManaged = () =>
+    badRequest(
+      'Uno o más jugadores sin cuenta no están disponibles para esta partida',
+      undefined,
+      'INVALID_MANAGED_PLAYERS',
+    );
+
+  if (newManaged.some((u) => u.archivedAt !== null)) throw invalidManaged();
+
+  if (groupId) {
+    if (newManaged.some((u) => u.managedGroupId !== groupId)) throw invalidManaged();
+    return;
+  }
+
+  const managedGroupIds = [...new Set(newManaged.map((u) => u.managedGroupId!))];
+  const memberships = await prisma.groupMember.findMany({
+    where: { userId: actorId, groupId: { in: managedGroupIds } },
+    select: { groupId: true },
+  });
+  if (memberships.length !== managedGroupIds.length) throw invalidManaged();
 }
 
 async function assertPlayersBelongToGroup(
@@ -200,8 +236,10 @@ async function assertPlayersBelongToGroup(
   alreadyInLog: string[] = [],
 ): Promise<void> {
   if (!groupId) return;
+  // Los miembros sin cuenta archivados no se pueden sumar a partidas nuevas,
+  // pero se conservan si ya estaban en la partida que se edita.
   const members = await prisma.groupMember.findMany({
-    where: { groupId, userId: { in: playerIds } },
+    where: { groupId, userId: { in: playerIds }, user: { archivedAt: null } },
     select: { userId: true },
   });
   const allowed = new Set([...members.map((m) => m.userId), ...alreadyInLog]);
@@ -234,7 +272,7 @@ export async function createPlayLog(userId: string, input: CreatePlayLogInput) {
   const uniquePlayersMap = new Map(input.players.map((p) => [p.userId, p]));
   const playerIds = Array.from(uniquePlayersMap.keys());
 
-  await assertPlayersExist(playerIds);
+  await assertPlayersExist(userId, resolvedGroupId, playerIds);
   await assertPlayersBelongToGroup(resolvedGroupId, playerIds);
 
   const created = await prisma.playLog.create({
@@ -290,11 +328,16 @@ export async function updatePlayLog(
     new Map(input.players.map((p) => [p.userId, p])).values(),
   );
   const nextPlayerIds = uniquePlayers.map((p) => p.userId);
-  await assertPlayersExist(nextPlayerIds);
   const currentPlayers = await prisma.playLogPlayer.findMany({
     where: { playLogId },
     select: { userId: true },
   });
+  await assertPlayersExist(
+    userId,
+    existing.groupId,
+    nextPlayerIds,
+    currentPlayers.map((p) => p.userId),
+  );
   await assertPlayersBelongToGroup(
     existing.groupId,
     nextPlayerIds,

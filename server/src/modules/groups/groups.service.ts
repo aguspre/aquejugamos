@@ -1,9 +1,13 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { GroupRole, Prisma, UserGameStatus } from '@prisma/client';
 import { prisma } from '../../config/prisma.js';
-import { badRequest, forbidden, notFound } from '../../utils/errors.js';
+import { badRequest, conflict, forbidden, notFound } from '../../utils/errors.js';
 import { generateGroupInviteCode } from '../../utils/tokens.js';
-import type { CreateGroupInput } from './groups.schemas.js';
+import type {
+  CreateGroupInput,
+  CreateManagedMemberInput,
+  UpdateManagedMemberInput,
+} from './groups.schemas.js';
 
 const USER_SUMMARY_SELECT = {
   id: true,
@@ -11,6 +15,19 @@ const USER_SUMMARY_SELECT = {
   avatarUrl: true,
   bggUsername: true,
 } as const;
+
+const MEMBER_USER_SELECT = {
+  ...USER_SUMMARY_SELECT,
+  isManaged: true,
+  archivedAt: true,
+} as const;
+
+/** Máximo de perfiles sin cuenta activos (no archivados) por grupo. */
+export const MAX_MANAGED_MEMBERS_PER_GROUP = 20;
+/** Tope total (incluye archivados), para que archivar no habilite altas ilimitadas. */
+export const MAX_MANAGED_MEMBERS_TOTAL_PER_GROUP = 100;
+
+const MANAGED_EMAIL_DOMAIN = 'managed.aquejugamos.local';
 
 async function generateUniqueInviteCode(groupName: string): Promise<string> {
   for (let attempt = 0; attempt < 6; attempt += 1) {
@@ -27,7 +44,7 @@ async function generateUniqueInviteCode(groupName: string): Promise<string> {
 const GROUP_DTO_INCLUDE = {
   members: {
     include: {
-      user: { select: USER_SUMMARY_SELECT },
+      user: { select: MEMBER_USER_SELECT },
     },
     orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }],
   },
@@ -62,12 +79,17 @@ function buildGroupDtoFromCounts(
     gamesCount: distinctGamesCountByGroupId.get(group.id) ?? 0,
     sessionsCount: group._count.sessions,
     playLogsCount: group._count.playLogs,
-    members: group.members.map((m) => ({
-      role: m.role,
-      joinedAt: m.joinedAt,
-      ownedGamesCount: ownedCountByUserId.get(m.userId) ?? 0,
-      user: m.user,
-    })),
+    members: group.members.map((m) => {
+      const { isManaged, archivedAt, ...user } = m.user;
+      return {
+        role: m.role,
+        joinedAt: m.joinedAt,
+        ownedGamesCount: ownedCountByUserId.get(m.userId) ?? 0,
+        isManaged,
+        archived: archivedAt !== null,
+        user: { ...user, isManaged },
+      };
+    }),
   };
 }
 
@@ -375,10 +397,19 @@ export async function updateGroupMemberRole(
 
   const target = await prisma.groupMember.findUnique({
     where: { groupId_userId: { groupId, userId: targetUserId } },
+    include: { user: { select: { isManaged: true } } },
   });
 
   if (!target) {
     throw notFound('El usuario no es miembro de este grupo', 'MEMBER_NOT_FOUND');
+  }
+
+  if (target.user.isManaged) {
+    throw badRequest(
+      'Un miembro sin cuenta no puede cambiar de rol',
+      undefined,
+      'MANAGED_MEMBER_ROLE_FORBIDDEN',
+    );
   }
 
   if (target.role === GroupRole.admin && role === GroupRole.member) {
@@ -419,6 +450,7 @@ export async function removeGroupMember(
 
   const members = await prisma.groupMember.findMany({
     where: { groupId },
+    include: { user: { select: { isManaged: true } } },
   });
 
   const target = members.find((m) => m.userId === targetUserId);
@@ -426,7 +458,32 @@ export async function removeGroupMember(
     throw notFound('El usuario no es miembro de este grupo', 'MEMBER_NOT_FOUND');
   }
 
-  if (members.length === 1) {
+  // Perfil sin cuenta: solo un admin lo elimina (isSelf es imposible: no tiene login),
+  // y únicamente si no participó en partidas; si no, hay que archivarlo.
+  if (target.user.isManaged) {
+    // Borrado atómico y acotado: solo perfiles administrados de este grupo y sin
+    // partidas (evita la carrera count→delete que borraría jugadores en cascada).
+    const { count } = await prisma.user.deleteMany({
+      where: {
+        id: targetUserId,
+        isManaged: true,
+        managedGroupId: groupId,
+        playLogEntries: { none: {} },
+      },
+    });
+    if (count === 0) {
+      throw conflict(
+        'Este miembro sin cuenta tiene partidas registradas. Archivalo para ocultarlo sin perder el historial.',
+        'MANAGED_MEMBER_HAS_PLAYS',
+      );
+    }
+    return { groupDeleted: false, group: await formatGroupDto(groupId) };
+  }
+
+  // Los perfiles sin cuenta no cuentan: si se va la última persona real, se borra
+  // el grupo (y sus perfiles sin cuenta por cascade).
+  const realMembersCount = members.filter((m) => !m.user.isManaged).length;
+  if (realMembersCount === 1) {
     await prisma.group.delete({ where: { id: groupId } });
     return { groupDeleted: true };
   }
@@ -473,6 +530,159 @@ export async function removeGroupMember(
   });
 
   return { groupDeleted: false };
+}
+
+function normalizeDisplayName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ');
+}
+
+async function assertManagedNameAvailable(
+  tx: Prisma.TransactionClient,
+  groupId: string,
+  displayName: string,
+  excludeUserId?: string,
+) {
+  const duplicate = await tx.user.findFirst({
+    where: {
+      isManaged: true,
+      managedGroupId: groupId,
+      archivedAt: null,
+      displayName: { equals: displayName, mode: 'insensitive' },
+      ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
+    },
+    select: { id: true },
+  });
+  if (duplicate) {
+    throw conflict(
+      'Ya hay un miembro sin cuenta con ese nombre en el grupo',
+      'MANAGED_MEMBER_DUPLICATE_NAME',
+    );
+  }
+}
+
+/**
+ * Crea un perfil sin cuenta (sin login) dentro del grupo. Cualquier miembro
+ * registrado puede hacerlo, para poder anotarlo como jugador en partidas.
+ */
+export async function createManagedMember(
+  actorId: string,
+  groupId: string,
+  input: CreateManagedMemberInput,
+) {
+  await assertGroupMember(actorId, groupId);
+  const displayName = normalizeDisplayName(input.displayName);
+
+  const createdUserId = await prisma.$transaction(
+    async (tx) => {
+      // Serializa altas concurrentes en el mismo grupo para respetar el límite.
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM groups WHERE id = ${groupId}::uuid FOR UPDATE
+      `;
+      if (locked.length === 0) {
+        throw notFound('Grupo no encontrado', 'GROUP_NOT_FOUND');
+      }
+
+      const [activeCount, totalCount] = await Promise.all([
+        tx.user.count({
+          where: { isManaged: true, managedGroupId: groupId, archivedAt: null },
+        }),
+        tx.user.count({ where: { isManaged: true, managedGroupId: groupId } }),
+      ]);
+      if (
+        activeCount >= MAX_MANAGED_MEMBERS_PER_GROUP ||
+        totalCount >= MAX_MANAGED_MEMBERS_TOTAL_PER_GROUP
+      ) {
+        throw badRequest(
+          `El grupo ya tiene el máximo de ${MAX_MANAGED_MEMBERS_PER_GROUP} miembros sin cuenta`,
+          { max: MAX_MANAGED_MEMBERS_PER_GROUP },
+          'MANAGED_MEMBER_LIMIT_REACHED',
+        );
+      }
+
+      await assertManagedNameAvailable(tx, groupId, displayName);
+
+      const user = await tx.user.create({
+        data: {
+          email: `managed+${randomUUID()}@${MANAGED_EMAIL_DOMAIN}`,
+          displayName,
+          isManaged: true,
+          managedGroupId: groupId,
+          managedById: actorId,
+          groupMemberships: {
+            create: { groupId, role: GroupRole.member },
+          },
+        },
+        select: { id: true },
+      });
+      return user.id;
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+  );
+
+  const group = await formatGroupDto(groupId);
+  const member = group.members.find((m) => m.user.id === createdUserId)!;
+  return { group, member };
+}
+
+/** Renombra o archiva/restaura un perfil sin cuenta. Solo admins del grupo. */
+export async function updateManagedMember(
+  actorId: string,
+  groupId: string,
+  targetUserId: string,
+  input: UpdateManagedMemberInput,
+) {
+  await assertGroupAdmin(actorId, groupId);
+
+  await prisma.$transaction(async (tx) => {
+    // Mismo lock que el alta: serializa límite y nombre único. El estado del
+    // perfil se lee después del lock para no decidir con datos viejos.
+    await tx.$queryRaw`SELECT id FROM groups WHERE id = ${groupId}::uuid FOR UPDATE`;
+
+    const target = await tx.user.findFirst({
+      where: { id: targetUserId, isManaged: true, managedGroupId: groupId },
+      select: { id: true, displayName: true, archivedAt: true },
+    });
+    if (!target) {
+      throw notFound(
+        'Miembro sin cuenta no encontrado en este grupo',
+        'MANAGED_MEMBER_NOT_FOUND',
+      );
+    }
+
+    const nextName =
+      input.displayName !== undefined
+        ? normalizeDisplayName(input.displayName)
+        : target.displayName;
+    const nextArchived =
+      input.archived !== undefined ? input.archived : target.archivedAt !== null;
+
+    // Al restaurar no se puede superar el límite de activos.
+    if (!nextArchived && target.archivedAt !== null) {
+      const activeCount = await tx.user.count({
+        where: { isManaged: true, managedGroupId: groupId, archivedAt: null },
+      });
+      if (activeCount >= MAX_MANAGED_MEMBERS_PER_GROUP) {
+        throw badRequest(
+          `El grupo ya tiene el máximo de ${MAX_MANAGED_MEMBERS_PER_GROUP} miembros sin cuenta activos`,
+          { max: MAX_MANAGED_MEMBERS_PER_GROUP },
+          'MANAGED_MEMBER_LIMIT_REACHED',
+        );
+      }
+    }
+    // Activo (o restaurado): el nombre no puede chocar con otro activo.
+    if (!nextArchived) {
+      await assertManagedNameAvailable(tx, groupId, nextName, target.id);
+    }
+    await tx.user.update({
+      where: { id: target.id },
+      data: {
+        displayName: nextName,
+        archivedAt: nextArchived ? (target.archivedAt ?? new Date()) : null,
+      },
+    });
+  });
+
+  return formatGroupDto(groupId);
 }
 
 const GROUP_GAMES_LIMIT = 600;

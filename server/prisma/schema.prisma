@@ -73,9 +73,18 @@ model User {
   saleShareToken     String?   @unique @map("sale_share_token") @db.VarChar(32)
   /// Token del link público de la wishlist (null = no compartida)
   wishlistShareToken String?   @unique @map("wishlist_share_token") @db.VarChar(32)
+  /// Perfil sin cuenta (sin login) administrado dentro de un único grupo.
+  isManaged          Boolean   @default(false) @map("is_managed")
+  managedGroupId     String?   @map("managed_group_id") @db.Uuid
+  managedById        String?   @map("managed_by") @db.Uuid
+  /// Solo perfiles administrados: oculto en listas, conservado en historial.
+  archivedAt         DateTime? @map("archived_at")
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
 
+  managedGroup          Group?               @relation("ManagedGroup", fields: [managedGroupId], references: [id], onDelete: Cascade)
+  managedBy             User?                @relation("ManagedBy", fields: [managedById], references: [id], onDelete: SetNull)
+  managedProfiles       User[]               @relation("ManagedBy")
   userGames             UserGame[]
   createdGroups         Group[]              @relation("GroupCreator")
   groupMemberships      GroupMember[]
@@ -90,6 +99,7 @@ model User {
   wishlistItems         WishlistItem[]
 
   @@index([bggUsername])
+  @@index([managedGroupId])
   @@map("users")
 }
 
@@ -236,6 +246,7 @@ model Group {
   sessions      Session[]
   sessionSeries SessionSeries[]
   playLogs      PlayLog[]
+  managedUsers  User[]          @relation("ManagedGroup")
 
   @@index([createdBy])
   @@map("groups")

@@ -121,6 +121,67 @@ describe('updatePlayLog', () => {
     expect(playLogUpdateMock).toHaveBeenCalledTimes(1);
   });
 
+  describe('jugadores sin cuenta', () => {
+    const ABUELA = '66666666-6666-4666-8666-666666666666';
+    const OTHER_GROUP = '77777777-7777-4777-8777-777777777777';
+    const withAbuela = updatePlayLogSchema.parse({
+      gameId: GAME,
+      players: [{ userId: USER }, { userId: ABUELA }],
+    });
+    const abuela = (over: Record<string, unknown> = {}) => ({
+      id: ABUELA,
+      isManaged: true,
+      managedGroupId: GROUP,
+      archivedAt: null,
+      ...over,
+    });
+
+    beforeEach(() => {
+      playLogFindUniqueMock.mockResolvedValue({ id: LOG, createdBy: USER, groupId: GROUP });
+      groupMemberFindManyMock.mockResolvedValue([{ userId: USER }, { userId: ABUELA }]);
+    });
+
+    it('acepta un perfil del mismo grupo', async () => {
+      userFindManyMock.mockResolvedValue([{ id: USER }, abuela()]);
+      await updatePlayLog(USER, LOG, withAbuela);
+      expect(playLogUpdateMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('rechaza sumar un perfil archivado', async () => {
+      userFindManyMock.mockResolvedValue([{ id: USER }, abuela({ archivedAt: new Date() })]);
+      await expect(updatePlayLog(USER, LOG, withAbuela)).rejects.toMatchObject({
+        code: 'INVALID_MANAGED_PLAYERS',
+      });
+    });
+
+    it('conserva un perfil archivado que ya estaba en la partida', async () => {
+      userFindManyMock.mockResolvedValue([{ id: USER }, abuela({ archivedAt: new Date() })]);
+      playLogPlayerFindManyMock.mockResolvedValue([{ userId: USER }, { userId: ABUELA }]);
+      await updatePlayLog(USER, LOG, withAbuela);
+      expect(playLogUpdateMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('rechaza un perfil de otro grupo', async () => {
+      userFindManyMock.mockResolvedValue([{ id: USER }, abuela({ managedGroupId: OTHER_GROUP })]);
+      await expect(updatePlayLog(USER, LOG, withAbuela)).rejects.toMatchObject({
+        code: 'INVALID_MANAGED_PLAYERS',
+      });
+    });
+
+    it('partida personal: exige ser miembro del grupo del perfil', async () => {
+      playLogFindUniqueMock.mockResolvedValue({ id: LOG, createdBy: USER, groupId: null });
+      userFindManyMock.mockResolvedValue([{ id: USER }, abuela({ managedGroupId: OTHER_GROUP })]);
+      groupMemberFindManyMock.mockResolvedValue([]);
+      await expect(updatePlayLog(USER, LOG, withAbuela)).rejects.toMatchObject({
+        code: 'INVALID_MANAGED_PLAYERS',
+      });
+
+      groupMemberFindManyMock.mockResolvedValue([{ groupId: OTHER_GROUP }]);
+      await updatePlayLog(USER, LOG, withAbuela);
+      expect(playLogUpdateMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('importa desde BGG cuando se indica bggId', async () => {
     playLogFindUniqueMock.mockResolvedValue({ id: LOG, createdBy: USER, groupId: null });
     upsertGamesFromBggMock.mockResolvedValue({

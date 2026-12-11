@@ -271,7 +271,8 @@ export function CreateSessionModal({
                       {group.name}
                     </span>
                     <span className="block text-[11px] text-ink-muted mt-0.5 num-tabular">
-                      Invitar a los {group.members.length} miembros
+                      Invitar a los{' '}
+                      {group.members.filter((m) => !m.isManaged).length} miembros
                     </span>
                   </button>
                 );

@@ -2,13 +2,16 @@ import type { FastifyInstance } from 'fastify';
 import { authenticate, requireRegisteredUser } from '../../middleware/auth.js';
 import {
   createGroupSchema,
+  createManagedMemberSchema,
   groupIdParamsSchema,
   groupMemberParamsSchema,
   joinGroupSchema,
+  updateManagedMemberSchema,
   updateMemberRoleSchema,
 } from './groups.schemas.js';
 import {
   createGroup,
+  createManagedMember,
   getGroupById,
   joinGroupByInviteCode,
   listGroupGames,
@@ -16,6 +19,7 @@ import {
   regenerateGroupInviteCode,
   removeGroupMember,
   updateGroupMemberRole,
+  updateManagedMember,
 } from './groups.service.js';
 
 export async function groupRoutes(app: FastifyInstance): Promise<void> {
@@ -64,6 +68,20 @@ export async function groupRoutes(app: FastifyInstance): Promise<void> {
       userId,
       role,
     );
+    return { group };
+  });
+
+  app.post('/:groupId/managed-members', async (request, reply) => {
+    const { groupId } = groupIdParamsSchema.parse(request.params);
+    const input = createManagedMemberSchema.parse(request.body);
+    const result = await createManagedMember(request.user.sub, groupId, input);
+    return reply.status(201).send(result);
+  });
+
+  app.patch('/:groupId/managed-members/:userId', async (request) => {
+    const { groupId, userId } = groupMemberParamsSchema.parse(request.params);
+    const input = updateManagedMemberSchema.parse(request.body);
+    const group = await updateManagedMember(request.user.sub, groupId, userId, input);
     return { group };
   });
 

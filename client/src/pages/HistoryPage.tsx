@@ -29,6 +29,25 @@ import { useAuth } from "../context/AuthContext";
 import type { Game } from "../types/domain";
 import { formatShortDate } from "../utils/formatDate";
 
+type FeedScope = "group" | "personal" | "all";
+
+const FEED_SCOPE_STORAGE_KEY = "aquejugamos:history-feed-scope";
+
+const FEED_SCOPE_OPTIONS: { value: FeedScope; label: string }[] = [
+  { value: "group", label: "Grupo activo" },
+  { value: "personal", label: "Personales" },
+  { value: "all", label: "Todas" },
+];
+
+function readStoredFeedScope(): FeedScope | null {
+  try {
+    const raw = localStorage.getItem(FEED_SCOPE_STORAGE_KEY);
+    return raw === "group" || raw === "personal" || raw === "all" ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
 export function HistoryPage() {
   const { isAuthenticated, backendUser, loading: authLoading } = useAuth();
   const {
@@ -40,6 +59,7 @@ export function HistoryPage() {
     groupStatsError,
     activeGroup,
     activeGroupStats,
+    groups,
     playLogs,
     sessions,
     ensurePlayLogsLoaded,
@@ -67,12 +87,36 @@ export function HistoryPage() {
   >(null);
   const [shameActionError, setShameActionError] = useState<string | null>(null);
 
-  const visiblePlayLogs = useMemo(
-    () =>
-      activeGroup
-        ? playLogs.filter((l) => l.groupId === activeGroup.id)
-        : playLogs,
-    [playLogs, activeGroup],
+  const [storedFeedScope, setStoredFeedScope] = useState<FeedScope | null>(
+    readStoredFeedScope,
+  );
+  // Sin grupo activo solo tiene sentido "Todas".
+  const feedScope: FeedScope = activeGroup
+    ? (storedFeedScope ?? "group")
+    : "all";
+
+  const changeFeedScope = (next: FeedScope) => {
+    setStoredFeedScope(next);
+    try {
+      localStorage.setItem(FEED_SCOPE_STORAGE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const visiblePlayLogs = useMemo(() => {
+    if (feedScope === "group" && activeGroup) {
+      return playLogs.filter((l) => l.groupId === activeGroup.id);
+    }
+    if (feedScope === "personal") {
+      return playLogs.filter((l) => l.groupId === null);
+    }
+    return playLogs;
+  }, [playLogs, activeGroup, feedScope]);
+
+  const groupNameById = useMemo(
+    () => new Map(groups.map((g) => [g.id, g.name])),
+    [groups],
   );
 
   const activeVotingSession = activeGroup
@@ -172,7 +216,7 @@ export function HistoryPage() {
             )}
             {activeGroup && (
               <OwnerAvatarStack
-                owners={activeGroup.members.map((m) => m.user)}
+                owners={activeGroup.members.filter((m) => !m.archived).map((m) => m.user)}
                 maxVisible={5}
                 size="sm"
                 showNames={false}
@@ -344,7 +388,7 @@ export function HistoryPage() {
                     Tabla de victorias
                   </h2>
                   <span className="text-[11px] font-medium text-ink-subtle">
-                    {activeGroup.members.length} miembros
+                    {activeGroup.members.filter((m) => !m.archived).length} miembros
                   </span>
                 </div>
 
@@ -515,10 +559,36 @@ export function HistoryPage() {
 
           {/* Play Logs Timeline Feed */}
           <section className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xs font-bold text-ink-subtle">
                 Feed de partidas jugadas ({visiblePlayLogs.length})
               </h2>
+              {activeGroup && (
+                <div
+                  role="group"
+                  aria-label="Filtrar partidas"
+                  className="order-last sm:order-none inline-flex w-full sm:w-auto rounded-xl border border-border bg-surface p-0.5"
+                >
+                  {FEED_SCOPE_OPTIONS.map((option) => {
+                    const selected = feedScope === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => changeFeedScope(option.value)}
+                        className={`flex-1 sm:flex-none min-h-9 rounded-lg px-3 text-xs font-bold transition ${
+                          selected
+                            ? "bg-forest-600 text-white"
+                            : "text-ink-muted hover:bg-canvas-subtle"
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               {activeVotingSession && (
                 <Link
                   to={`/sessions/${activeVotingSession.id}`}
@@ -567,6 +637,14 @@ export function HistoryPage() {
                               {log.sessionTitle && (
                                 <span className="rounded-full bg-forest-50 border border-forest-100 px-2 py-0.5 text-[11px] font-bold text-forest-700">
                                   {log.sessionTitle}
+                                </span>
+                              )}
+                              {feedScope === "all" && (
+                                <span className="rounded-full bg-canvas-subtle border border-border px-2 py-0.5 text-[11px] font-bold text-ink-muted">
+                                  {log.groupId
+                                    ? (groupNameById.get(log.groupId) ??
+                                      "Otro grupo")
+                                    : "Personal"}
                                 </span>
                               )}
                             </div>
@@ -666,7 +744,9 @@ export function HistoryPage() {
                     aria-hidden="true"
                   />
                   <p className="font-display text-lg font-semibold text-ink">
-                    Aún no hay partidas registradas
+                    {feedScope === "personal"
+                      ? "Todavía no registraste partidas personales"
+                      : "Aún no hay partidas registradas"}
                   </p>
                   <p className="text-sm text-ink-muted">
                     Tocá <strong>Registrar partida</strong> cuando terminen su

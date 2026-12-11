@@ -84,7 +84,11 @@ export function isUserAdminEmail(
 ): boolean {
   if (!email) return false;
   const normalized = email.trim().toLowerCase();
-  if (!normalized || normalized.endsWith('@guest.aquejugamos.local')) {
+  if (
+    !normalized ||
+    normalized.endsWith('@guest.aquejugamos.local') ||
+    normalized.endsWith('@managed.aquejugamos.local')
+  ) {
     return false;
   }
 

@@ -80,6 +80,20 @@ export function invalidateFirebaseUserCacheByUserId(userId: string): void {
   }
 }
 
+/**
+ * Los perfiles sin cuenta (miembros administrados de un grupo) nunca pueden
+ * vincularse a un login. Hoy es inalcanzable (email sintético no verificable),
+ * pero se rechaza explícitamente como defensa en profundidad.
+ */
+function assertNotManagedUser(user: { isManaged: boolean }): void {
+  if (user.isManaged) {
+    throw conflict(
+      'Este perfil no admite inicio de sesión',
+      'MANAGED_USER_LOGIN_FORBIDDEN',
+    );
+  }
+}
+
 export async function syncFirebaseUser(decoded: DecodedIdToken): Promise<User> {
   const picture =
     typeof decoded.picture === 'string' && decoded.picture.trim()
@@ -134,6 +148,7 @@ export async function syncFirebaseUser(decoded: DecodedIdToken): Promise<User> {
     });
 
     if (existingByEmail) {
+      assertNotManagedUser(existingByEmail);
       if (!decoded.email_verified) {
         throw unauthorized(
           'Debés verificar tu dirección de email antes de vincular esta cuenta',
@@ -174,6 +189,7 @@ export async function syncFirebaseUser(decoded: DecodedIdToken): Promise<User> {
           (await prisma.user.findUnique({ where: { email: rawEmail } }));
 
         if (recovered) {
+          assertNotManagedUser(recovered);
           if (!recovered.firebaseUid) {
             if (!decoded.email_verified) {
               throw unauthorized(
@@ -307,6 +323,7 @@ export async function authenticateWithGoogle(idToken: string): Promise<PublicUse
   });
 
   if (existingByEmail) {
+    assertNotManagedUser(existingByEmail);
     if (!emailVerified) {
       throw unauthorized(
         'Debés verificar tu dirección de email antes de vincular esta cuenta',
@@ -383,7 +400,7 @@ export async function getInvitePreview(query: InvitePreviewQuery) {
         inviteCode: true,
         _count: {
           select: {
-            members: true,
+            members: { where: { user: { isManaged: false } } },
           },
         },
         sessions: {

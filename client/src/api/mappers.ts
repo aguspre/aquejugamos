@@ -57,6 +57,7 @@ export interface ApiUserSummary {
   bggUsername: string | null;
   lastBggSyncAt?: string | null;
   language?: string | null;
+  isManaged?: boolean;
 }
 
 export interface ApiMechanic {
@@ -127,6 +128,8 @@ export interface ApiGroup {
     role: 'admin' | 'member';
     joinedAt: string;
     ownedGamesCount: number;
+    isManaged?: boolean;
+    archived?: boolean;
     user: ApiUserSummary;
   }[];
 }
@@ -415,6 +418,7 @@ export function mapUserSummary(user: ApiUserSummary): UserSummary {
     initials: getInitials(user.displayName),
     accentColor: getAccentColor(user.id || user.displayName),
     ...(user.language ? { language: user.language } : {}),
+    ...(user.isManaged ? { isManaged: true } : {}),
   };
 }
 
@@ -480,7 +484,9 @@ export function mapGroup(group: ApiGroup): Group & {
     members: group.members.map((m) => ({
       role: m.role,
       joinedAt: m.joinedAt,
-      user: mapUserSummary(m.user),
+      user: mapUserSummary({ ...m.user, isManaged: m.isManaged ?? m.user.isManaged }),
+      ...(m.isManaged ? { isManaged: true } : {}),
+      ...(m.archived ? { archived: true } : {}),
     })),
   };
 }

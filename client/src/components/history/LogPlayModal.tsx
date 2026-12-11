@@ -9,6 +9,7 @@ import {
   Loader2,
   Search,
   Trophy,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
@@ -37,6 +38,9 @@ interface PickedGame {
   /** true si no está en la ludoteca de ningún participante (viene de BGG). */
   external: boolean;
 }
+
+const PERSONAL_GROUP_VALUE = '__personal__';
+const UNSET_GROUP = '__unset__';
 
 const LOCAL_RESULTS_LIMIT = 40;
 const BGG_AUTO_SEARCH_DELAY_MS = 600;
@@ -105,6 +109,7 @@ export function LogPlayModal() {
   const {
     activeGroup,
     groups,
+    currentUser,
     allGames,
     library,
     isLibraryLoading,
@@ -115,17 +120,37 @@ export function LogPlayModal() {
     addPlayLog,
     updatePlayLog,
     searchBgg,
+    createManagedMember,
   } = useAppState();
 
   const { open, gameId, sessionId, sessionTitle, groupId, playerIds, editLog } =
     logPlayModalPrefill;
   const isEditing = Boolean(editLog);
 
+  // El grupo queda fijo al editar o cuando el modal se abre desde una juntada (prefill de groupId).
+  const groupLocked = isEditing || groupId !== undefined;
+
+  // Elección del usuario en el selector. undefined = sin elección: se usa el grupo activo.
+  const [groupOverride, setGroupOverride] = useState<string | null | undefined>(
+    undefined,
+  );
+  useEffect(() => {
+    if (!open) setGroupOverride(undefined);
+  }, [open]);
+
+  const defaultGroupId = activeGroup?.id ?? null;
+  const overrideIsValid =
+    groupOverride === null ||
+    (groupOverride !== undefined && groups.some((g) => g.id === groupOverride));
+
   const effectiveGroupId: string | null = editLog
     ? editLog.groupId
     : groupId !== undefined
       ? groupId
-      : (activeGroup?.id ?? null);
+      : overrideIsValid
+        ? (groupOverride ?? null)
+        : defaultGroupId;
+  const canChooseGroup = !groupLocked && groups.length > 0;
   const effectiveGroup =
     groups.find((g) => g.id === effectiveGroupId) ??
     (activeGroup?.id === effectiveGroupId ? activeGroup : null);
@@ -144,9 +169,14 @@ export function LogPlayModal() {
     if (!open || !effectiveGroupId) {
       setGroupGames([]);
       setGroupGamesError(null);
+      // Si se canceló una carga en vuelo (cambio a "Personal" o cierre), su
+      // .finally no baja el flag: hay que hacerlo acá.
+      setGroupGamesLoading(false);
       return;
     }
     let cancelled = false;
+    // No mostrar el catálogo del grupo anterior mientras carga el nuevo.
+    setGroupGames([]);
     setGroupGamesLoading(true);
     setGroupGamesError(null);
     groupsApi
@@ -187,7 +217,7 @@ export function LogPlayModal() {
   const selectableUsers = useMemo<UserSummary[]>(() => {
     const base =
       effectiveGroup && effectiveGroup.members.length > 0
-        ? effectiveGroup.members.map((m) => m.user)
+        ? effectiveGroup.members.filter((m) => !m.archived).map((m) => m.user)
         : users;
     if (!editLog) return base;
     const known = new Set(base.map((u) => u.id));
@@ -213,6 +243,21 @@ export function LogPlayModal() {
   >({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Alta al vuelo de un jugador sin cuenta (miembro administrado del grupo).
+  const [addingGuest, setAddingGuest] = useState(false);
+  const [guestName, setGuestName] = useState('');
+  const [guestSaving, setGuestSaving] = useState(false);
+  const [guestError, setGuestError] = useState<string | null>(null);
+  // Cambia al abrir/cerrar o cambiar de grupo: descarta respuestas de altas viejas.
+  const guestEpochRef = useRef(0);
+  useEffect(() => {
+    guestEpochRef.current += 1;
+    setGuestSaving(false);
+    setAddingGuest(false);
+    setGuestName('');
+    setGuestError(null);
+  }, [open, effectiveGroupId]);
 
   const wasOpenRef = useRef(false);
   const bggRequestRef = useRef(0);
@@ -276,6 +321,33 @@ export function LogPlayModal() {
     setPlayerState(nextRows);
   }, [open, gameId, playerIds, editLog, allGames, selectableUsers]);
 
+  // Al cambiar de grupo en el selector: se conservan los jugadores que siguen
+  // disponibles y, si no queda ninguno, se incluye al usuario actual.
+  const lastGroupIdRef = useRef<string | null>(UNSET_GROUP);
+  useEffect(() => {
+    if (!open) {
+      lastGroupIdRef.current = UNSET_GROUP;
+      return;
+    }
+    if (lastGroupIdRef.current === UNSET_GROUP) {
+      lastGroupIdRef.current = effectiveGroupId;
+      return;
+    }
+    if (lastGroupIdRef.current === effectiveGroupId) return;
+    lastGroupIdRef.current = effectiveGroupId;
+    setError(null);
+    setPlayerState((prev) => {
+      const anyIncluded = selectableUsers.some((u) => prev[u.id]?.included);
+      if (anyIncluded || !selectableUsers.some((u) => u.id === currentUser.id)) {
+        return prev;
+      }
+      return {
+        ...prev,
+        [currentUser.id]: { included: true, score: '', isWinner: false },
+      };
+    });
+  }, [open, effectiveGroupId, selectableUsers, currentUser.id]);
+
   // Si el juego pre-seleccionado llega después de la carga lazy de la ludoteca
   useEffect(() => {
     if (!open || isEditing || picked || !gameId) return;
@@ -323,6 +395,17 @@ export function LogPlayModal() {
 
   const catalogStillLoading =
     (isLibraryLoading && catalog.length === 0) || groupGamesLoading;
+  // Se recalcula contra el catálogo actual: al cambiar de grupo el juego elegido
+  // puede pasar a estar (o dejar de estar) en la ludoteca del nuevo grupo.
+  const pickedOutsideCatalog = picked
+    ? catalogStillLoading
+      ? picked.external
+      : !catalog.some(
+          (g) =>
+            (picked.gameId !== undefined && g.id === picked.gameId) ||
+            (picked.bggId !== undefined && g.bggId === picked.bggId),
+        )
+    : false;
   const canSearchBgg = trimmedQuery.length >= MIN_BGG_QUERY_LENGTH;
   const noLocalMatches = canSearchBgg && localMatches.length === 0;
 
@@ -447,6 +530,60 @@ export function LogPlayModal() {
     }
   };
 
+  const handleAddGuest = async () => {
+    const name = guestName.trim();
+    if (!name || !effectiveGroup || guestSaving) return;
+    const groupIdAtStart = effectiveGroup.id;
+    const epoch = guestEpochRef.current;
+    setGuestSaving(true);
+    setGuestError(null);
+    try {
+      const user = await createManagedMember(groupIdAtStart, name);
+      if (guestEpochRef.current !== epoch) return;
+      setPlayerState((prev) => ({
+        ...prev,
+        [user.id]: { included: true, score: '', isWinner: false },
+      }));
+      setGuestName('');
+      setAddingGuest(false);
+    } catch (err) {
+      if (guestEpochRef.current !== epoch) return;
+      // Si ya existe con ese nombre, se marca el existente en vez de fallar.
+      const existing =
+        err instanceof ApiError && err.code === 'MANAGED_MEMBER_DUPLICATE_NAME'
+          ? selectableUsers.find(
+              (u) =>
+                u.isManaged &&
+                normalizeText(u.displayName) === normalizeText(name),
+            )
+          : undefined;
+      if (existing) {
+        setPlayerState((prev) => ({
+          ...prev,
+          [existing.id]: {
+            ...(prev[existing.id] ?? { score: '', isWinner: false }),
+            included: true,
+          },
+        }));
+        setGuestName('');
+        setAddingGuest(false);
+      } else if (
+        err instanceof ApiError &&
+        err.code === 'MANAGED_MEMBER_DUPLICATE_NAME'
+      ) {
+        setGuestError(
+          'Ya existe un miembro sin cuenta con ese nombre en el grupo. Cerrá y volvé a abrir para ver la lista actualizada.',
+        );
+      } else {
+        setGuestError(
+          err instanceof ApiError ? err.message : 'No se pudo agregar el jugador',
+        );
+      }
+    } finally {
+      if (guestEpochRef.current === epoch) setGuestSaving(false);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!picked || includedUsers.length === 0) return;
@@ -512,7 +649,7 @@ export function LogPlayModal() {
 
   const libraryScopeLabel = effectiveGroup
     ? 'de ningún participante del grupo'
-    : 'de tu ludoteca';
+    : 'tuya';
 
   return (
     <div
@@ -541,7 +678,9 @@ export function LogPlayModal() {
                   ? 'Editando registro'
                   : sessionTitle
                     ? `Juntada: ${sessionTitle}`
-                    : 'Historial del grupo'}
+                    : effectiveGroup
+                      ? `Grupo: ${effectiveGroup.name}`
+                      : 'Partida personal'}
               </span>
               <h2
                 id="log-play-title"
@@ -564,7 +703,7 @@ export function LogPlayModal() {
           </button>
         </div>
 
-        {/* Group context banner */}
+        {/* Group selector / context banner */}
         <div
           className={`flex items-center gap-2 border-b border-border px-5 py-2 text-xs ${
             effectiveGroup
@@ -573,7 +712,42 @@ export function LogPlayModal() {
           }`}
         >
           <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          {effectiveGroup ? (
+          {canChooseGroup ? (
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+              <label htmlFor="log-play-group" className="shrink-0 font-semibold">
+                Guardar en
+              </label>
+              <select
+                id="log-play-group"
+                value={effectiveGroupId ?? PERSONAL_GROUP_VALUE}
+                onChange={(e) =>
+                  setGroupOverride(
+                    e.target.value === PERSONAL_GROUP_VALUE
+                      ? null
+                      : e.target.value,
+                  )
+                }
+                disabled={submitting || guestSaving}
+                aria-describedby={
+                  effectiveGroup ? undefined : 'log-play-group-help'
+                }
+                className="min-h-11 min-w-0 max-w-full flex-1 truncate rounded-xl border border-border bg-surface px-2.5 text-base font-bold text-ink focus:border-forest-600 focus:outline-none focus:ring-2 focus:ring-forest-600/15 sm:min-h-9 sm:text-xs"
+              >
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                    {g.id === activeGroup?.id ? ' (grupo activo)' : ''}
+                  </option>
+                ))}
+                <option value={PERSONAL_GROUP_VALUE}>Personal (sin grupo)</option>
+              </select>
+              {!effectiveGroup && (
+                <span id="log-play-group-help" className="w-full text-[11px]">
+                  La ven vos y los jugadores que agregues.
+                </span>
+              )}
+            </div>
+          ) : effectiveGroup ? (
             <span className="truncate">
               Se guarda en el grupo <strong>{effectiveGroup.name}</strong>
             </span>
@@ -611,7 +785,7 @@ export function LogPlayModal() {
             {picked && (
               <div
                 className={`flex items-center gap-3 rounded-xl border p-2 ${
-                  picked.external
+                  pickedOutsideCatalog
                     ? 'border-ochre-500/50 bg-ochre-50/60'
                     : 'border-border bg-canvas/50'
                 }`}
@@ -622,7 +796,7 @@ export function LogPlayModal() {
                     {picked.name}
                     {picked.yearPublished ? ` (${picked.yearPublished})` : ''}
                   </p>
-                  {picked.external && (
+                  {pickedOutsideCatalog && (
                     <p className="text-[11px] font-semibold text-ochre-700">
                       No está en la ludoteca {libraryScopeLabel}
                     </p>
@@ -906,10 +1080,85 @@ export function LogPlayModal() {
                       )}
                     </span>
                     <span>{user.displayName}</span>
+                    {user.isManaged && (
+                      <span className="text-[10px] font-semibold text-ink-subtle">
+                        · sin cuenta
+                      </span>
+                    )}
                   </button>
                 );
               })}
             </div>
+
+            {effectiveGroup &&
+              (addingGuest ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="log-guest-name" className="sr-only">
+                      Nombre del jugador sin cuenta
+                    </label>
+                    <input
+                      id="log-guest-name"
+                      autoFocus
+                      value={guestName}
+                      maxLength={40}
+                      placeholder="Ej: Abuela Marta"
+                      onChange={(e) => setGuestName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleAddGuest();
+                        } else if (e.key === 'Escape') {
+                          e.stopPropagation();
+                          setAddingGuest(false);
+                        }
+                      }}
+                      aria-describedby="log-guest-help"
+                      className="min-h-10 min-w-0 flex-1 rounded-xl border border-border bg-canvas/60 px-3 text-base sm:text-sm text-ink placeholder:text-ink-subtle focus:border-forest-600 focus:bg-surface focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleAddGuest()}
+                      disabled={!guestName.trim() || guestSaving}
+                      className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-forest-600 px-3 text-xs font-bold text-white hover:bg-forest-700 disabled:opacity-50"
+                    >
+                      {guestSaving ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      Agregar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAddingGuest(false)}
+                      aria-label="Cancelar"
+                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border text-ink-muted hover:bg-canvas-subtle"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <p id="log-guest-help" className="text-[11px] text-ink-subtle">
+                    Queda como miembro sin cuenta de{' '}
+                    <strong>{effectiveGroup.name}</strong> para próximas partidas.
+                  </p>
+                  {guestError && (
+                    <p role="alert" className="text-xs font-semibold text-terracotta-700">
+                      {guestError}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAddingGuest(true)}
+                  disabled={submitting}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg text-xs font-bold text-forest-700 hover:underline disabled:opacity-50"
+                >
+                  <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Agregar jugador sin cuenta
+                </button>
+              ))}
           </div>
 
           {/* Scores + Winner Toggle per Player */}

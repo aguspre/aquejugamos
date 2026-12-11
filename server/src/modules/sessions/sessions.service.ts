@@ -272,8 +272,9 @@ async function createNextOccurrenceInTx(
   anchorDate: Date,
   now: Date,
 ): Promise<string | null> {
+  // Los miembros sin cuenta nunca pueden ser anfitriones.
   const members = await tx.groupMember.findMany({
-    where: { groupId: series.group_id },
+    where: { groupId: series.group_id, user: { isManaged: false } },
     select: { userId: true, role: true },
     orderBy: { joinedAt: 'asc' },
   });
@@ -680,8 +681,9 @@ export async function createSession(userId: string, input: CreateSessionInput) {
 
   if (input.groupId) {
     await assertGroupMember(userId, input.groupId);
+    // Los miembros sin cuenta no participan de juntadas (no votan ni confirman).
     const members = await prisma.groupMember.findMany({
-      where: { groupId: input.groupId },
+      where: { groupId: input.groupId, user: { isManaged: false } },
       select: { userId: true },
     });
     participantCreates = members.map((m) => ({
