@@ -11,6 +11,7 @@ import {
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { firebaseAuth } from '@/lib/firebase';
+import { clearLibrary } from '@/lib/library';
 import { unregisterFromPush } from '@/lib/push';
 
 interface AuthContextValue {
@@ -60,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setInitializing(false);
         if (!user) {
           setProfile(null);
+          clearLibrary();
           return;
         }
         // Sincroniza el usuario con el backend (lo crea si es la primera vez).

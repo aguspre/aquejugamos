@@ -38,6 +38,9 @@ function RootNavigator() {
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="juntada/[id]" options={{ title: 'Juntada' }} />
+        <Stack.Screen name="juego/[gameId]" options={{ title: 'Juego' }} />
+        <Stack.Screen name="agregar-juego" options={{ title: 'Agregar juego' }} />
+        <Stack.Screen name="registrar-partida" options={{ title: 'Registrar partida' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" options={{ headerShown: false }} />

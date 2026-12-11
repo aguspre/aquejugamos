@@ -377,3 +377,15 @@ export interface BootstrapResponse {
   sessions: ApiSessionListItem[];
   libraryCount: number;
 }
+
+export interface BggSearchResult {
+  bggId: number;
+  name: string;
+  yearPublished: number | null;
+  isExpansion: boolean;
+  thumbnailUrl: string | null;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  playingTimeMinutes: number | null;
+  inLibraryStatus: UserGameStatus | null;
+}

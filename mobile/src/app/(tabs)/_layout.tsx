@@ -1,4 +1,6 @@
+import { router } from 'expo-router';
 import { Tabs } from 'expo-router/tabs';
+import { Pressable, Text } from 'react-native';
 import { usePalette } from '@/lib/theme';
 
 export default function TabsLayout() {
@@ -17,7 +19,23 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Juntadas' }} />
-      <Tabs.Screen name="historial" options={{ title: 'Historial' }} />
+      <Tabs.Screen name="ludoteca" options={{ title: 'Ludoteca' }} />
+      <Tabs.Screen
+        name="historial"
+        options={{
+          title: 'Historial',
+          headerRight: () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Registrar partida"
+              onPress={() => router.push('/registrar-partida')}
+              style={{ paddingHorizontal: 16, paddingVertical: 8 }}
+            >
+              <Text style={{ color: c.brand, fontWeight: '700', fontSize: 15 }}>+ Registrar</Text>
+            </Pressable>
+          ),
+        }}
+      />
       <Tabs.Screen name="cuenta" options={{ title: 'Cuenta' }} />
     </Tabs>
   );

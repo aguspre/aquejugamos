@@ -34,8 +34,18 @@ import type {
   ApiSessionSeriesSummary,
   ApiSessionVotesSnapshot,
 } from './mappers';
-export type { AuthUserResponse, BootstrapResponse, GuestScope } from '@aquejugamos/shared/api-types';
-import type { AuthUserResponse, BootstrapResponse, GuestScope } from '@aquejugamos/shared/api-types';
+export type {
+  AuthUserResponse,
+  BggSearchResult,
+  BootstrapResponse,
+  GuestScope,
+} from '@aquejugamos/shared/api-types';
+import type {
+  AuthUserResponse,
+  BggSearchResult,
+  BootstrapResponse,
+  GuestScope,
+} from '@aquejugamos/shared/api-types';
 
 export interface BackendRouteMetric {
   key: string;
@@ -172,18 +182,6 @@ export interface BggSyncResponse {
     syncedAt: string;
     quota?: BggSyncQuota;
   };
-}
-
-export interface BggSearchResult {
-  bggId: number;
-  name: string;
-  yearPublished: number | null;
-  isExpansion: boolean;
-  thumbnailUrl: string | null;
-  minPlayers: number | null;
-  maxPlayers: number | null;
-  playingTimeMinutes: number | null;
-  inLibraryStatus: UserGameStatus | null;
 }
 
 export const authApi = {

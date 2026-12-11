@@ -1,10 +1,28 @@
 import type {
+  ApiGroup,
+  ApiGroupGame,
+  ApiLibraryItem,
   ApiPlayLog,
   ApiSessionDetail,
   ApiSessionListItem,
+  BggSearchResult,
   BootstrapResponse,
 } from './api-types';
-import type { SessionStatus } from './domain';
+import type { SessionStatus, UserGameStatus } from './domain';
+
+/** Estados que se pueden asignar en la ludoteca (la wishlist es una sección aparte). */
+export type LibraryStatus = Exclude<UserGameStatus, 'wishlist'>;
+
+export interface CreatePlayLogInput {
+  groupId?: string | null;
+  sessionId?: string | null;
+  gameId?: string;
+  bggId?: number;
+  playedAt?: string;
+  durationMinutes?: number | null;
+  notes?: string | null;
+  players: { userId: string; score?: number | null; isWinner?: boolean }[];
+}
 
 /**
  * Cliente HTTP mínimo, sin dependencias del navegador, para la app mobile.
@@ -113,6 +131,38 @@ export function createApiClient(options: ApiClientOptions) {
     playLogs: {
       list: (query?: { groupId?: string; limit?: number }) =>
         request<{ playLogs: ApiPlayLog[] }>('/api/play-logs', { query }),
+      create: (payload: CreatePlayLogInput) =>
+        request<{ playLog: ApiPlayLog }>('/api/play-logs', { method: 'POST', body: payload }),
+    },
+    library: {
+      list: () =>
+        request<{ items: ApiLibraryItem[]; total: number }>('/api/library', {
+          query: { includeExpansions: 'true' },
+        }),
+      updateItem: (
+        gameId: string,
+        payload: { status?: LibraryStatus; personalRating?: number | null; notes?: string | null },
+      ) =>
+        request<{ item: { gameId: string; status: UserGameStatus } }>(
+          `/api/library/${encodeURIComponent(gameId)}`,
+          { method: 'PATCH', body: payload },
+        ),
+      removeItem: (gameId: string) =>
+        request<void>(`/api/library/${encodeURIComponent(gameId)}`, { method: 'DELETE' }),
+    },
+    bgg: {
+      search: (query: string) =>
+        request<{ results: BggSearchResult[] }>('/api/bgg/search', { query: { query } }),
+      importGame: (bggId: number, payload: { status?: LibraryStatus } = {}) =>
+        request<{ item: ApiLibraryItem }>(`/api/bgg/import/${bggId}`, {
+          method: 'POST',
+          body: payload,
+        }),
+    },
+    groups: {
+      list: () => request<{ groups: ApiGroup[] }>('/api/groups'),
+      listGames: (groupId: string) =>
+        request<{ games: ApiGroupGame[] }>(`/api/groups/${encodeURIComponent(groupId)}/games`),
     },
     push: {
       registerDevice: (payload: { token: string; platform: 'android' | 'ios' }) =>
