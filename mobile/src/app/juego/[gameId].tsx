@@ -38,10 +38,19 @@ export default function GameScreen() {
 
   if (!item) {
     if (!items && loading) return <LoadingState />;
+    if (!items && error) {
+      return (
+        <MessageState
+          title="No se pudo cargar la ludoteca"
+          detail={error}
+          actionLabel="Reintentar"
+          onAction={() => void loadLibrary()}
+        />
+      );
+    }
     return (
       <MessageState
         title="Este juego no está en tu ludoteca"
-        detail={error ?? undefined}
         actionLabel="Volver"
         onAction={() => router.back()}
       />
@@ -83,8 +92,9 @@ export default function GameScreen() {
           setSaving(true);
           try {
             await api.library.removeItem(item.gameId);
-            removeLibraryItem(item.gameId);
+            // Primero se vuelve, así no se ve "no está en tu ludoteca" durante la animación.
             router.back();
+            setTimeout(() => removeLibraryItem(item.gameId), 400);
           } catch (e) {
             setActionError(e instanceof Error ? e.message : 'No se pudo quitar.');
             setSaving(false);
@@ -119,7 +129,13 @@ export default function GameScreen() {
         <Text style={[styles.section, { color: c.text }]}>En tu ludoteca</Text>
         <View style={styles.chips}>
           {LIBRARY_STATUSES.map((s) => (
-            <Chip key={s} label={STATUS_LABEL[s] ?? s} selected={item.status === s} onPress={() => void changeStatus(s)} />
+            <Chip
+              key={s}
+              label={STATUS_LABEL[s] ?? s}
+              selected={item.status === s}
+              disabled={saving}
+              onPress={() => void changeStatus(s)}
+            />
           ))}
         </View>
         {item.notes ? <Text style={{ color: c.muted }}>{item.notes}</Text> : null}

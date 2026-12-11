@@ -37,6 +37,8 @@ interface LibraryState {
 let state: LibraryState = { items: null, loading: false, error: null };
 const listeners = new Set<() => void>();
 let inFlight: Promise<void> | null = null;
+// Cambia al cerrar sesión: las respuestas de pedidos anteriores se descartan.
+let generation = 0;
 
 function setState(patch: Partial<LibraryState>) {
   state = { ...state, ...patch };
@@ -45,16 +47,22 @@ function setState(patch: Partial<LibraryState>) {
 
 export function loadLibrary(): Promise<void> {
   if (inFlight) return inFlight;
+  const gen = generation;
   setState({ loading: true });
-  inFlight = api.library
+  const request: Promise<void> = api.library
     .list()
-    .then((res) => setState({ items: res.items, error: null }))
-    .catch((e: unknown) => setState({ error: e instanceof Error ? e.message : 'No se pudo cargar.' }))
+    .then((res) => {
+      if (gen === generation) setState({ items: res.items, error: null });
+    })
+    .catch((e: unknown) => {
+      if (gen === generation) setState({ error: e instanceof Error ? e.message : 'No se pudo cargar.' });
+    })
     .finally(() => {
-      setState({ loading: false });
-      inFlight = null;
+      if (gen === generation) setState({ loading: false });
+      if (inFlight === request) inFlight = null;
     });
-  return inFlight;
+  inFlight = request;
+  return request;
 }
 
 /** Aplica un cambio local (después de que el backend lo confirmó). */
@@ -69,12 +77,18 @@ export function removeLibraryItem(gameId: string) {
 }
 
 export function addLibraryItem(item: ApiLibraryItem) {
-  const items = state.items ?? [];
-  setState({ items: [item, ...items.filter((i) => i.gameId !== item.gameId)] });
+  // Si la ludoteca no se pudo cargar, no se arma una lista parcial: se recarga.
+  if (!state.items) {
+    void loadLibrary();
+    return;
+  }
+  setState({ items: [item, ...state.items.filter((i) => i.gameId !== item.gameId)] });
 }
 
 /** Al cerrar sesión: que la próxima cuenta no vea la ludoteca anterior. */
 export function clearLibrary() {
+  generation += 1;
+  inFlight = null;
   setState({ items: null, error: null, loading: false });
 }
 

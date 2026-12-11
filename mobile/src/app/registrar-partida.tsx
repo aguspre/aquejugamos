@@ -27,14 +27,16 @@ interface PlayerDraft {
   isWinner: boolean;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 function dateForOffset(daysAgo: number): Date {
-  if (daysAgo === 0) return new Date();
-  const d = new Date(Date.now() - daysAgo * DAY_MS);
+  const d = new Date();
+  if (daysAgo === 0) return d;
+  d.setDate(d.getDate() - daysAgo);
   d.setHours(21, 0, 0, 0); // partida de una noche anterior: la hora exacta no importa
   return d;
 }
+
+const INTEGER_RE = /^-?\d+$/;
+const POSITIVE_INTEGER_RE = /^\d+$/;
 
 function dayLabel(daysAgo: number): string {
   if (daysAgo === 0) return 'Hoy';
@@ -74,20 +76,36 @@ export default function LogPlayScreen() {
   // Solo cuando cambia el grupo elegido: una recarga de la lista no borra el formulario.
   const initializedGroup = useRef<string | null>(null);
   useEffect(() => {
-    if (!group || initializedGroup.current === group.id) return;
-    initializedGroup.current = group.id;
-    setGames(null);
-    setGamesError(null);
-    api.groups
-      .listGames(group.id)
-      .then((res) => setGames(res.games))
-      .catch((e: unknown) => setGamesError(e instanceof Error ? e.message : 'No se pudieron cargar los juegos.'));
-    const initial: Record<string, PlayerDraft> = {};
-    for (const m of group.members) {
-      if (m.archived) continue;
-      initial[m.user.id] = { selected: m.user.id === profile?.id, score: '', isWinner: false };
+    if (!group) return;
+    const isNewGroup = initializedGroup.current !== group.id;
+    if (isNewGroup) {
+      const previousGroup = initializedGroup.current;
+      initializedGroup.current = group.id;
+      // El juego elegido era de otro grupo: se vuelve a elegir (salvo el que vino por parámetro).
+      if (previousGroup !== null) setGameId(null);
+      setGames(null);
+      setGamesError(null);
+      const requestedGroup = group.id;
+      api.groups
+        .listGames(requestedGroup)
+        .then((res) => {
+          if (initializedGroup.current === requestedGroup) setGames(res.games);
+        })
+        .catch((e: unknown) => {
+          if (initializedGroup.current === requestedGroup) {
+            setGamesError(e instanceof Error ? e.message : 'No se pudieron cargar los juegos.');
+          }
+        });
     }
-    setPlayers(initial);
+    // Jugadores: al cambiar de grupo se arma de cero; en una recarga solo se suman los nuevos.
+    setPlayers((prev) => {
+      const next: Record<string, PlayerDraft> = isNewGroup ? {} : { ...prev };
+      for (const m of group.members) {
+        if (m.archived || next[m.user.id]) continue;
+        next[m.user.id] = { selected: m.user.id === profile?.id, score: '', isWinner: false };
+      }
+      return next;
+    });
   }, [group, profile?.id]);
 
   const selectedGameName = useMemo(() => {
@@ -116,16 +134,23 @@ export default function LogPlayScreen() {
   const submit = async () => {
     if (saving) return;
     if (!group) return setError('Elegí el grupo.');
-    if (!gameId) return setError('Elegí el juego.');
+    if (!gameId || !selectedGameName) return setError('Elegí el juego.');
     if (selectedPlayers.length === 0) return setError('Marcá al menos un jugador.');
-    const minutes = duration.trim() ? Number.parseInt(duration, 10) : null;
-    if (minutes !== null && (!Number.isFinite(minutes) || minutes <= 0 || minutes > 1440)) {
+    const durationText = duration.trim();
+    if (durationText && !POSITIVE_INTEGER_RE.test(durationText)) {
+      return setError('La duración va en minutos enteros.');
+    }
+    const minutes = durationText ? Number.parseInt(durationText, 10) : null;
+    if (minutes !== null && (minutes <= 0 || minutes > 1440)) {
       return setError('La duración tiene que estar entre 1 y 1440 minutos.');
     }
-    const parsedPlayers = selectedPlayers.map(([userId, p]) => {
-      const score = p.score.trim() ? Number.parseInt(p.score, 10) : null;
-      return { userId, score: score !== null && Number.isFinite(score) ? score : null, isWinner: p.isWinner };
-    });
+    const badScore = selectedPlayers.find(([, p]) => p.score.trim() && !INTEGER_RE.test(p.score.trim()));
+    if (badScore) return setError('Los puntos tienen que ser números enteros.');
+    const parsedPlayers = selectedPlayers.map(([userId, p]) => ({
+      userId,
+      score: p.score.trim() ? Number.parseInt(p.score.trim(), 10) : null,
+      isWinner: p.isWinner,
+    }));
 
     setSaving(true);
     setError(null);
@@ -185,7 +210,12 @@ export default function LogPlayScreen() {
             {selectedGameName ? (
               <View style={styles.selectedGame}>
                 <Text style={[styles.gameName, { color: c.brand }]}>{selectedGameName}</Text>
-                <Pressable accessibilityRole="button" onPress={() => setGameId(null)}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Cambiar juego"
+                  hitSlop={12}
+                  onPress={() => setGameId(null)}
+                >
                   <Text style={{ color: c.muted }}>Cambiar</Text>
                 </Pressable>
               </View>
@@ -261,6 +291,7 @@ export default function LogPlayScreen() {
                 <View key={m.user.id} style={[styles.player, { borderColor: c.border }]}>
                   <Pressable
                     accessibilityRole="checkbox"
+                    accessibilityLabel={m.user.displayName}
                     accessibilityState={{ checked: p.selected }}
                     onPress={() => updatePlayer(m.user.id, { selected: !p.selected, ...(p.selected ? { isWinner: false } : {}) })}
                     style={styles.playerName}
@@ -277,7 +308,7 @@ export default function LogPlayScreen() {
                         keyboardType="numbers-and-punctuation"
                         value={p.score}
                         onChangeText={(score) => updatePlayer(m.user.id, { score })}
-                        style={[styles.score, { borderColor: c.border, color: c.text }]}
+                        style={[styles.score, { borderColor: c.border, color: c.text, backgroundColor: c.surface }]}
                       />
                       <Text style={{ color: c.muted }}>Ganó</Text>
                       <Switch

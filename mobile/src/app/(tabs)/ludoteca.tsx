@@ -73,7 +73,7 @@ export default function LibraryScreen() {
             {error ? <ErrorBanner message={error} /> : null}
             <TextInput
               accessibilityLabel="Buscar en la ludoteca"
-              placeholder="Buscar por nombre"
+              placeholder="Buscar en esta sección"
               placeholderTextColor={c.muted}
               value={query}
               onChangeText={setQuery}

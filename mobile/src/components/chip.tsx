@@ -4,20 +4,24 @@ import { usePalette } from '@/lib/theme';
 export function Chip({
   label,
   selected,
+  disabled = false,
   onPress,
 }: {
   label: string;
   selected: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   const c = usePalette();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={[
         styles.chip,
+        disabled && { opacity: 0.5 },
         { borderColor: selected ? c.brand : c.border, backgroundColor: selected ? c.brand : c.surface },
       ]}
     >

@@ -21,17 +21,20 @@ export default function AddGameScreen() {
   const [status, setStatus] = useState<LibraryStatus>('owned');
   const [adding, setAdding] = useState<number | null>(null);
   const [added, setAdded] = useState<Record<number, string>>({});
+  const [searchedQuery, setSearchedQuery] = useState('');
   const searchId = useRef(0);
 
   // Busca en BGG medio segundo después de que se deja de escribir.
   useEffect(() => {
     const q = query.trim();
+    const id = ++searchId.current; // invalida cualquier búsqueda anterior
     if (q.length < MIN_QUERY) {
       setResults([]);
       setError(null);
+      setSearching(false);
+      setSearchedQuery('');
       return;
     }
-    const id = ++searchId.current;
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
@@ -39,6 +42,7 @@ export default function AddGameScreen() {
         if (id === searchId.current) {
           setResults(res.results);
           setError(null);
+          setSearchedQuery(q);
         }
       } catch (e) {
         if (id === searchId.current) setError(e instanceof Error ? e.message : 'No se pudo buscar.');
@@ -96,7 +100,9 @@ export default function AddGameScreen() {
         </View>
       }
       ListEmptyComponent={
-        !searching && query.trim().length >= MIN_QUERY && !error ? (
+        query.trim().length < MIN_QUERY ? (
+          <MessageState title={`Escribí al menos ${MIN_QUERY} letras para buscar`} />
+        ) : !searching && !error && searchedQuery === query.trim() ? (
           <MessageState title="No encontramos ese juego en BGG" />
         ) : undefined
       }
