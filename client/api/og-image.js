@@ -1,6 +1,8 @@
-// Miniatura dinámica (1200x630 JPEG) para los links públicos de wishlist y
-// catálogo de venta: collage con hasta 6 portadas, el nombre del dueño y la
-// cantidad de juegos. Si algo falla, redirige a la imagen genérica.
+// Miniatura dinámica (JPEG cuadrado de 800x800) para los links públicos de
+// wishlist y catálogo de venta: collage con hasta 4 portadas. Es cuadrada y sin
+// texto porque WhatsApp y Facebook suelen mostrar el preview compacto, que
+// recorta un cuadrado; el nombre y la cantidad ya van en el título y la bajada.
+// Si algo falla, redirige a la imagen genérica.
 import { readFile } from 'node:fs/promises';
 import satori from 'satori';
 import sharp from 'sharp';
@@ -12,9 +14,8 @@ import {
   resolveApiBase,
 } from './_share.js';
 
-const WIDTH = 1200;
-const HEIGHT = 630;
-const PADDING = 56;
+// Debe coincidir con OG_IMAGE_SIZE de og-preview.js (los meta tags declaran 800x800).
+const SIZE = 800;
 // Presupuesto total para bajar todas las portadas en paralelo.
 const COVERS_TIMEOUT_MS = 4000;
 const MAX_COVER_BYTES = 3 * 1024 * 1024;
@@ -24,19 +25,14 @@ const COLORS = {
   bg: '#1E4D3B',
   bgDeep: '#163A2C',
   cream: '#F6F1E7',
-  muted: '#BFD3C6',
   accent: '#E9B949',
 };
 
 let fontsPromise;
 function loadFonts() {
-  fontsPromise ??= Promise.all([
-    readFile(new URL('./_fonts/plus-jakarta-sans-latin-700-normal.woff', import.meta.url)),
-    readFile(new URL('./_fonts/plus-jakarta-sans-latin-800-normal.woff', import.meta.url)),
-  ]).then(([bold, extraBold]) => [
-    { name: 'Jakarta', data: bold, weight: 700, style: 'normal' },
-    { name: 'Jakarta', data: extraBold, weight: 800, style: 'normal' },
-  ]);
+  fontsPromise ??= readFile(
+    new URL('./_fonts/plus-jakarta-sans-latin-800-normal.woff', import.meta.url),
+  ).then((data) => [{ name: 'Jakarta', data, weight: 800, style: 'normal' }]);
   return fontsPromise;
 }
 
@@ -115,38 +111,47 @@ function el(style, children) {
   return { type: 'div', props: { style: { display: 'flex', ...style }, children } };
 }
 
-function truncate(text, max) {
-  const clean = String(text).replace(/\s+/g, ' ').trim();
-  return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
-}
+const GRID_PADDING = 28;
+const GRID_GAP = 14;
 
+/**
+ * Grilla que llena el cuadrado según cuántas portadas cargaron.
+ * Las celdas que sobran se completan con la marca de la app.
+ */
 export function coverLayout(count) {
-  // Una fila con tarjetas altas si hay pocas portadas; si no, grilla de 3x2.
-  if (count <= 3) return { columns: count, tileWidth: 200, tileHeight: 300 };
-  if (count === 4) return { columns: 2, tileWidth: 200, tileHeight: 240 };
-  return { columns: 3, tileWidth: 200, tileHeight: 240 };
+  // Celdas cuadradas: las cajas de BGG suelen ser cuadradas y así no se recortan.
+  const [columns, rows] = count <= 1 ? [1, 1] : [2, 2];
+  const inner = SIZE - 2 * GRID_PADDING;
+  return {
+    columns,
+    rows,
+    tileWidth: Math.floor((inner - (columns - 1) * GRID_GAP) / columns),
+    tileHeight: Math.floor((inner - (rows - 1) * GRID_GAP) / rows),
+  };
 }
 
-// Satori no reduce el texto solo: achicamos según el largo para que el nombre
-// entre en la columna (y wordBreak corta nombres de una sola palabra).
-export function nameFontSize(name) {
-  if (name.length <= 12) return 60;
-  if (name.length <= 20) return 48;
-  return 40;
+function tile(layout, children, style = {}) {
+  return el(
+    {
+      position: 'relative',
+      width: layout.tileWidth,
+      height: layout.tileHeight,
+      borderRadius: 20,
+      overflow: 'hidden',
+      backgroundColor: COLORS.bgDeep,
+      alignItems: 'center',
+      justifyContent: 'center',
+      ...style,
+    },
+    children,
+  );
 }
 
-export function buildImageTree({ kind, ownerName, itemsCount, covers, layout }) {
-  const isSale = kind === 'sale';
-  const name = truncate(ownerName, 28);
-  const heading = isSale ? 'Juegos en venta de' : 'Los juegos que quiere';
+export function buildImageTree({ itemsCount, covers, layout }) {
   const count = typeof itemsCount === 'number' ? itemsCount : covers.length;
-  const countLabel = isSale
-    ? `${count} ${count === 1 ? 'juego' : 'juegos'} en venta`
-    : `${count} ${count === 1 ? 'juego' : 'juegos'} en su wishlist`;
   const hidden = Math.max(0, count - covers.length);
 
-  const tiles = covers.map((src, index) => {
-    const isLast = index === covers.length - 1;
+  const cells = covers.map((src, index) => {
     const image = {
       type: 'img',
       props: {
@@ -156,92 +161,70 @@ export function buildImageTree({ kind, ownerName, itemsCount, covers, layout }) 
         style: { width: layout.tileWidth, height: layout.tileHeight, objectFit: 'cover' },
       },
     };
-    const overlay =
-      isLast && hidden > 0
-        ? el(
-            {
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: layout.tileWidth,
-              height: layout.tileHeight,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: 'rgba(22, 58, 44, 0.72)',
-              color: COLORS.cream,
-              fontSize: 56,
-              fontWeight: 800,
-            },
-            `+${hidden}`,
-          )
-        : null;
-    return el(
-      {
-        position: 'relative',
-        width: layout.tileWidth,
-        height: layout.tileHeight,
-        borderRadius: 18,
-        overflow: 'hidden',
-        backgroundColor: COLORS.bgDeep,
-        boxShadow: '0 10px 24px rgba(0,0,0,0.35)',
-      },
-      overlay ? [image, overlay] : [image],
-    );
+    const showMore = index === covers.length - 1 && hidden > 0;
+    const overlay = showMore
+      ? el(
+          {
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: layout.tileWidth,
+            height: layout.tileHeight,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: 'rgba(22, 58, 44, 0.75)',
+            color: COLORS.cream,
+            fontSize: 88,
+            fontWeight: 800,
+          },
+          `+${hidden}`,
+        )
+      : null;
+    return tile(layout, overlay ? [image, overlay] : [image]);
   });
 
-  const gridWidth = layout.columns * layout.tileWidth + (layout.columns - 1) * 18;
+  // Celdas vacías: la primera lleva la marca, el resto queda liso.
+  const empty = layout.columns * layout.rows - cells.length;
+  for (let i = 0; i < empty; i += 1) {
+    cells.push(
+      i === 0
+        ? tile(
+            layout,
+            el(
+              {
+                flexDirection: 'column',
+                alignItems: 'center',
+                color: COLORS.accent,
+                fontSize: 40,
+                fontWeight: 800,
+                lineHeight: 1.1,
+              },
+              [el({}, '¿A qué'), el({}, 'jugamos?')],
+            ),
+          )
+        : tile(layout, [], { backgroundColor: 'rgba(22, 58, 44, 0.6)' }),
+    );
+  }
 
   return el(
     {
-      width: WIDTH,
-      height: HEIGHT,
+      width: SIZE,
+      height: SIZE,
+      padding: GRID_PADDING,
       backgroundColor: COLORS.bg,
-      backgroundImage: `linear-gradient(135deg, ${COLORS.bg} 0%, ${COLORS.bgDeep} 100%)`,
-      alignItems: 'center',
-      justifyContent: 'center',
+      flexWrap: 'wrap',
+      gap: GRID_GAP,
+      alignContent: 'flex-start',
       fontFamily: 'Jakarta',
-      color: COLORS.cream,
     },
-    el({ width: WIDTH - 2 * PADDING, height: HEIGHT - 2 * PADDING, alignItems: 'center' }, [
-      el({ flexDirection: 'column', flexGrow: 1, flexShrink: 1, minWidth: 0, paddingRight: 40 }, [
-        el({ fontSize: 26, fontWeight: 700, color: COLORS.accent, marginBottom: 28 }, '¿A qué jugamos?'),
-        el({ fontSize: 36, fontWeight: 700, color: COLORS.muted, lineHeight: 1.15 }, heading),
-        el(
-          {
-            fontSize: nameFontSize(name),
-            fontWeight: 800,
-            lineHeight: 1.1,
-            marginTop: 6,
-            wordBreak: 'break-all',
-            overflow: 'hidden',
-            maxHeight: nameFontSize(name) * 1.1 * 3,
-          },
-          name,
-        ),
-        el(
-          {
-            marginTop: 36,
-            alignSelf: 'flex-start',
-            padding: '10px 22px',
-            borderRadius: 999,
-            backgroundColor: 'rgba(246, 241, 231, 0.12)',
-            fontSize: 28,
-            fontWeight: 700,
-          },
-          countLabel,
-        ),
-      ]),
-      el(
-        { flexWrap: 'wrap', width: gridWidth, flexShrink: 0, gap: 18, justifyContent: 'center' },
-        tiles,
-      ),
-    ]),
+    cells,
   );
 }
 
 function redirectToFallback(res) {
   res.statusCode = 302;
-  res.setHeader('Location', '/og-image.jpg');
+  // Cuadrada, para que coincida con las medidas que declara og-preview.
+  res.setHeader('Location', '/og-image-square.jpg');
   res.setHeader('Cache-Control', 'public, max-age=60');
   res.end();
 }
@@ -258,7 +241,7 @@ export default async function handler(req, res) {
     // cargaron de verdad; satori recorta con objectFit: 'cover'.
     const signal = AbortSignal.timeout(COVERS_TIMEOUT_MS);
     const loaded = await Promise.all(
-      share.covers.slice(0, MAX_COVERS).map((url) => loadCover(url, 200, 300, signal)),
+      share.covers.slice(0, MAX_COVERS).map((url) => loadCover(url, 480, 480, signal)),
     );
     const covers = loaded.filter(Boolean);
     if (covers.length === 0) return redirectToFallback(res);
@@ -266,7 +249,7 @@ export default async function handler(req, res) {
 
     const svg = await satori(
       buildImageTree({ ...share, covers, layout }),
-      { width: WIDTH, height: HEIGHT, fonts: await loadFonts() },
+      { width: SIZE, height: SIZE, fonts: await loadFonts() },
     );
     const jpeg = await sharp(Buffer.from(svg)).jpeg({ quality: JPEG_QUALITY, mozjpeg: true }).toBuffer();
 
