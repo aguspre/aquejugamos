@@ -2,11 +2,26 @@
 
 Backlog de funcionalidades y correcciones pendientes para **¿A qué jugamos?**.
 
+## Estado (actualizado al 11/12/2026)
+
+**Pendiente**
+- Ítem 4: sincronizar partidas (plays) desde BGG. No empezado.
+- Ítem 2, opcionales: filtro por idioma y pre-completar el idioma al importar desde BGG.
+
+**Hecho recientemente (PRs #29 a #36)**
+- #29: imagen de la vista detallada con altura fija (ítem 1).
+- #30: idioma de cada copia, con selector y badge (ítem 2).
+- #31: Fly.io corre `prisma migrate deploy` en cada deploy.
+- #32: modo oscuro con tema claro, oscuro o del sistema (ítem 3).
+- #33 y #34: backend en Vercel (serverless, CORS con comodines para previews, Node 22).
+- #35: wishlist separada, catálogo de venta y links públicos para compartirlos.
+- #36: nombre en español e idioma en el catálogo de venta, y retoque visual.
+
 ---
 
 ## 🐛 Bugs
 
-### 1. Limitar el tamaño de la imagen en la vista detallada
+### 1. ✅ Limitar el tamaño de la imagen en la vista detallada *(hecho, PR #29)*
 - **Contexto:** En [GameDetailDrawer.tsx](client/src/components/game/GameDetailDrawer.tsx), el banner superior usa `aspect-[16/9] w-full`, lo que en pantallas desktop o imágenes verticales/grandes puede ocupar demasiada altura del drawer y dejar poco espacio visible para los detalles.
 - **Tareas:**
   - [x] Definir una altura máxima explícita para el contenedor de la imagen (ej. `max-h-56 sm:max-h-64` o `h-48 sm:h-56`) manteniendo `object-cover` (o `object-contain` con fondo desenfocado/sutil si conviene no recortar portadas cuadradas/verticales).
@@ -17,26 +32,26 @@ Backlog de funcionalidades y correcciones pendientes para **¿A qué jugamos?**.
 
 ## ✨ Features
 
-### 2. Idioma de la copia del juego (`UserGame`)
+### 2. ✅ Idioma de la copia del juego (`UserGame`) *(hecho en PR #30 y #36; quedan dos opcionales)*
 - **Contexto:** Por defecto BGG devuelve el nombre principal (`primary`) y metadatos en inglés (`Game.name`), pero la copia física de un usuario puede estar en español u otro idioma (incluso con título localizado diferente, o edición independiente del idioma del texto en cartas/reglas).
 - **Tareas:**
   - **Base de datos ([schema.prisma](server/prisma/schema.prisma)):**
-    - [ ] Agregar campos en `UserGame` (por copia de usuario, no global en `Game` para no pisar a otros dueños):
+    - [x] Agregar campos en `UserGame` (por copia de usuario, no global en `Game` para no pisar a otros dueños):
       - `language` (ej. `String?` o enum/código ISO como `es`, `en`, `de`, `fr`, `pt`, `language_independent`, etc.).
-      - Opcional: `localName` (`String?`) si el usuario quiere mostrar el título en su idioma (o aprovechar `bgg.parser.ts` para traer `alternate` names de BGG cuando corresponda).
-    - [ ] Crear migración Prisma (`npm run db:migrate`).
+      - Opcional: `localName` (`String?`) si el usuario quiere mostrar el título en su idioma (o aprovechar `bgg.parser.ts` para traer `alternate` names de BGG cuando corresponda). *(se hizo como `nameEs`, lo carga el dueño a mano y se muestra en el catálogo de venta, PR #36)*
+    - [x] Crear migración Prisma (`npm run db:migrate`). *(`add_user_game_language` y `add_user_game_name_es`)*
   - **Backend (`server/src/modules/library/` & `bgg/`):**
-    - [ ] Exponer `language` (y `localName` si aplica) en los schemas Zod, servicios y respuestas de `library` y `groups` (para ver en qué idioma está cada copia del grupo).
-    - [ ] Permitir actualizar el idioma desde `PATCH /library/:gameId` (o endpoint equivalente de `UserGame`).
+    - [x] Exponer `language` (y `localName` si aplica) en los schemas Zod, servicios y respuestas de `library` y `groups` (para ver en qué idioma está cada copia del grupo). *(los dueños en propuestas y pool de la juntada incluyen el idioma de su copia)*
+    - [x] Permitir actualizar el idioma desde `PATCH /library/:gameId` (o endpoint equivalente de `UserGame`).
     - [ ] *(Opcional)* Al importar colección desde BGG, revisar si el XML de `collection` (`version` / `subtype`) trae idioma o nombre de versión para pre-completarlo.
   - **Frontend (`client/`):**
-    - [ ] Selector de idioma en [GameDetailDrawer.tsx](client/src/components/game/GameDetailDrawer.tsx) cuando el juego está en la ludoteca del usuario.
-    - [ ] Mostrar badge/etiqueta de idioma (ej. `ES`, `EN`, `Indep. del idioma`) en [GameCard.tsx](client/src/components/game/GameCard.tsx), vista de ludoteca grupal y sala de votación (útil para saber si un juego tiene mucha dependencia del idioma).
+    - [x] Selector de idioma en [GameDetailDrawer.tsx](client/src/components/game/GameDetailDrawer.tsx) cuando el juego está en la ludoteca del usuario.
+    - [x] Mostrar badge/etiqueta de idioma (ej. `ES`, `EN`, `Indep. del idioma`) en [GameCard.tsx](client/src/components/game/GameCard.tsx), vista de ludoteca grupal y sala de votación (útil para saber si un juego tiene mucha dependencia del idioma). *(`LanguageBadge` en `GameCard`, drawer y sala de votación)*
     - [ ] Filtro opcional por idioma en [FilterChipBar.tsx](client/src/components/ui/FilterChipBar.tsx) / [filterGames.ts](client/src/utils/filterGames.ts).
 
 ---
 
-### 3. Modo oscuro (Dark Mode)
+### 3. ✅ Modo oscuro (Dark Mode) *(hecho, PR #32)*
 - **Contexto:** Los tokens de color están centralizados en [theme.css](client/src/styles/theme.css) usando Tailwind CSS v4 (`@theme`).
 - **Tareas:**
   - **Estilos y Tokens ([theme.css](client/src/styles/theme.css)):**
@@ -51,7 +66,7 @@ Backlog de funcionalidades y correcciones pendientes para **¿A qué jugamos?**.
 
 ---
 
-### 4. Sincronización de logs de partidas (Plays) desde BGG
+### 4. 🔜 Sincronización de logs de partidas (Plays) desde BGG *(pendiente, no empezado)*
 - **Contexto:** Actualmente `PlayLog` y `PlayLogPlayer` ([schema.prisma](server/prisma/schema.prisma)) almacenan partidas registradas manualmente en la app, y `User` ya tiene `bggUsername` y `lastBggSyncAt`. La idea es sincronizar los plays de BGG para los miembros del grupo (similar a BG Stats) y unificarlos con las estadísticas/historial del grupo.
 - **Tareas:**
   - **Base de datos ([schema.prisma](server/prisma/schema.prisma)):**
