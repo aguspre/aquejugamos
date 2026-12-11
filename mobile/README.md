@@ -7,7 +7,7 @@ próximas juntadas, historial y avisos push.
 
 1. Instalar dependencias desde la raíz del repo: `npm install`.
 2. Copiar `.env.example` a `.env` y completar `EXPO_PUBLIC_API_URL` con la URL del backend.
-3. Crear el proyecto en EAS (`npx eas init`) y poner su id en `EAS_PROJECT_ID`.
+3. El proyecto de EAS ya está vinculado en `app.config.ts` (id `fd32d684-…`). Iniciá sesión con `npx eas-cli@latest login`.
 4. En Firebase (proyecto `aquejugamos-81425`) agregar una app Android con el paquete
    `com.aquejugamos.app`, bajar `google-services.json` a esta carpeta (no se sube al repo)
    y, en EAS, subirlo como secreto de tipo archivo `GOOGLE_SERVICES_JSON`.

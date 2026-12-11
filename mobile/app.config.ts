@@ -4,11 +4,12 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * Configuración de la app. Los valores que dependen del entorno salen de
  * variables (ver .env.example):
  * - EXPO_PUBLIC_API_URL: URL del backend.
- * - EAS_PROJECT_ID: id del proyecto en EAS (necesario para el token de push).
+ * - EAS_PROJECT_ID: id del proyecto en EAS (por defecto, el del proyecto de Agus).
  * - GOOGLE_SERVICES_JSON: ruta a google-services.json (en EAS, como "file secret").
  */
 export default ({ config }: ConfigContext): ExpoConfig => {
-  const easProjectId = process.env.EAS_PROJECT_ID;
+  // Id del proyecto en EAS (no es secreto). Se puede pisar con EAS_PROJECT_ID.
+  const easProjectId = process.env.EAS_PROJECT_ID || 'fd32d684-ce27-4e01-9a91-59c30bf71957';
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON ?? undefined;
 
   return {
@@ -54,7 +55,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       typedRoutes: true,
     },
     extra: {
-      ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
+      eas: { projectId: easProjectId },
     },
   };
 };
