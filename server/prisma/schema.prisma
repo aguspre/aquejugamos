@@ -101,6 +101,7 @@ model User {
   createdPlayLogs       PlayLog[]            @relation("PlayLogCreator")
   playLogEntries        PlayLogPlayer[]
   wishlistItems         WishlistItem[]
+  pushDevices           PushDevice[]
 
   @@index([bggUsername])
   @@index([managedGroupId])
@@ -427,4 +428,26 @@ model PlayLogPlayer {
   @@id([playLogId, userId])
   @@index([userId, isWinner])
   @@map("play_log_players")
+}
+
+// ============================================================================
+// 8. Notificaciones push (app mobile)
+// ============================================================================
+
+/// Dispositivo de la app mobile registrado para recibir notificaciones push
+/// a través del servicio de Expo.
+model PushDevice {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  /// Token de Expo (ExponentPushToken[...]). Un dispositivo pertenece a un solo usuario.
+  token      String   @unique @db.VarChar(200)
+  platform   String   @db.VarChar(16)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_devices")
 }

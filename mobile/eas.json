@@ -1,0 +1,32 @@
+{
+  "cli": {
+    "version": ">= 28.2.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+<<<<<<< HEAD
+      "distribution": "internal"
+    },
+    "preview": {
+      "distribution": "internal"
+=======
+      "distribution": "internal",
+      "env": { "ANDROID_ARCHS": "arm64-v8a" },
+      "android": { "buildType": "apk" }
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": { "ANDROID_ARCHS": "arm64-v8a" },
+      "android": { "buildType": "apk" }
+>>>>>>> e7ec0b4afc5fcf91de478a3a6ac2a82f927346c5
+    },
+    "production": {
+      "autoIncrement": true
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

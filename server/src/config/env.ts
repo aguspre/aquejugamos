@@ -33,6 +33,8 @@ const envSchema = z.object({
   FIREBASE_CLIENT_EMAIL: z.string().optional().default(''),
   FIREBASE_PRIVATE_KEY: z.string().optional().default(''),
   FIREBASE_SERVICE_ACCOUNT_PATH: z.string().optional().default(''),
+  /** Opcional: token de acceso de Expo si se activa la seguridad reforzada de push. */
+  EXPO_ACCESS_TOKEN: z.string().optional().default(''),
   BGG_API_BASE_URL: z.string().url().default('https://boardgamegeek.com/xmlapi2'),
   BGG_API_TOKEN: z.string().optional().default(''),
   BGG_CACHE_TTL_DAYS: z.coerce.number().int().positive().default(7),

@@ -34,29 +34,19 @@ import type {
   ApiSessionRsvpDelta,
   ApiSessionSeriesSummary,
   ApiSessionVotesSnapshot,
-  ApiUserSummary,
 } from './mappers';
-
-export interface AuthUserResponse extends ApiUserSummary {
-  email: string;
-  firebaseUid?: string | null;
-  /** Teléfono E.164 (+5491112345678). Solo viene en el perfil propio. */
-  phone?: string | null;
-  /** Opt-in: mostrar el teléfono en el catálogo público de venta. */
-  showPhoneOnSale?: boolean;
-  lastBggSyncAt: string | null;
-  createdAt: string;
-  isAdmin?: boolean;
-}
-
-export interface BootstrapResponse {
-  user: AuthUserResponse;
-  isGuest: boolean;
-  guestScope: GuestScope | null;
-  groups: ApiGroup[];
-  sessions: ApiSessionListItem[];
-  libraryCount: number;
-}
+export type {
+  AuthUserResponse,
+  BggSearchResult,
+  BootstrapResponse,
+  GuestScope,
+} from '@aquejugamos/shared/api-types';
+import type {
+  AuthUserResponse,
+  BggSearchResult,
+  BootstrapResponse,
+  GuestScope,
+} from '@aquejugamos/shared/api-types';
 
 export interface BackendRouteMetric {
   key: string;
@@ -174,14 +164,6 @@ export interface InvitePreviewSession {
 
 export type InvitePreview = InvitePreviewGroup | InvitePreviewSession;
 
-export interface GuestScope {
-  kind: 'group' | 'session';
-  groupId?: string | null;
-  sessionId?: string | null;
-  groupName: string | null;
-  targetSessionId?: string | null;
-}
-
 export interface BggSyncQuota {
   dailyLimit: number;
   usedToday: number;
@@ -201,18 +183,6 @@ export interface BggSyncResponse {
     syncedAt: string;
     quota?: BggSyncQuota;
   };
-}
-
-export interface BggSearchResult {
-  bggId: number;
-  name: string;
-  yearPublished: number | null;
-  isExpansion: boolean;
-  thumbnailUrl: string | null;
-  minPlayers: number | null;
-  maxPlayers: number | null;
-  playingTimeMinutes: number | null;
-  inLibraryStatus: UserGameStatus | null;
 }
 
 export const authApi = {

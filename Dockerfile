@@ -12,6 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
 COPY package.json package-lock.json ./
 COPY server/package.json ./server/
 COPY client/package.json ./client/
+COPY packages/shared/package.json ./packages/shared/
+COPY mobile/package.json ./mobile/
 
 RUN npm ci --workspace=server
 
