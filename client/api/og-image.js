@@ -1,24 +1,27 @@
-// Miniatura dinámica (JPEG 1200x630) para los links públicos de wishlist y
-// catálogo de venta: collage de hasta 8 portadas sin texto (el nombre y la
-// cantidad ya van en el título y la bajada). Sirve para los dos formatos de
-// preview: el grande (publicaciones de Facebook) muestra todo, y el compacto
-// (WhatsApp, comentarios de Facebook) recorta un cuadrado al centro, donde
-// queda una grilla de 2x2. Si algo falla, redirige a la imagen genérica.
-// Ver gridCells() más abajo.
+// Miniatura dinámica para los links públicos de wishlist y catálogo de venta:
+// collage de portadas sin texto (el nombre y la cantidad ya van en el título y
+// la bajada). Hay dos formatos, según el link que se comparta:
+//  - compacto (default): cuadrado 800x800 con grilla 2x2. Para WhatsApp,
+//    comentarios de Facebook y cualquier preview que recorte un cuadrado.
+//  - completo (format=full): 1200x630 con hasta 8 portadas. Para publicaciones
+//    de Facebook y redes que muestran el preview grande. Las 4 del centro
+//    igual forman un cuadrado, por si alguna app lo recorta.
+// Si algo falla, redirige a la imagen genérica del mismo formato.
 import { readFile } from 'node:fs/promises';
 import satori from 'satori';
 import sharp from 'sharp';
 import {
-  MAX_COVERS,
   fetchShareData,
   isAllowedCoverUrl,
   isShareKind,
   resolveApiBase,
 } from './_share.js';
 
-// Las medidas por defecto que declara og-preview.js (1200x630).
-const WIDTH = 1200;
-const HEIGHT = 630;
+// Deben coincidir con las medidas que declara og-preview.js.
+export const FORMATS = {
+  compact: { width: 800, height: 800, maxCovers: 4, fallback: '/og-image-square.jpg' },
+  full: { width: 1200, height: 630, maxCovers: 8, fallback: '/og-image.jpg' },
+};
 // Presupuesto total para bajar todas las portadas en paralelo.
 const COVERS_TIMEOUT_MS = 4000;
 const MAX_COVER_BYTES = 3 * 1024 * 1024;
@@ -49,12 +52,14 @@ function getParams(req) {
     return {
       kind: firstValue(req.query.kind)?.trim() || '',
       shareToken: firstValue(req.query.shareToken)?.trim() || '',
+      format: firstValue(req.query.format) === 'full' ? 'full' : 'compact',
     };
   }
   const parsed = new URL(req.url || '/', 'http://localhost');
   return {
     kind: parsed.searchParams.get('kind')?.trim() || '',
     shareToken: parsed.searchParams.get('shareToken')?.trim() || '',
+    format: parsed.searchParams.get('format') === 'full' ? 'full' : 'compact',
   };
 }
 
@@ -116,12 +121,12 @@ function el(style, children) {
 
 const MARGIN = 24;
 const GAP = 14;
-const TILE_HEIGHT = (HEIGHT - 2 * MARGIN - GAP) / 2; // 284
+const TILE_HEIGHT = (630 - 2 * MARGIN - GAP) / 2; // 284
 const CENTER_TILE = 290;
 // Separación mayor entre costados y centro para que los costados terminen
 // justo donde empieza el recorte cuadrado (x = 285 y x = 915).
 const SIDE_GAP = 18;
-const SIDE_TILE = (WIDTH - 2 * MARGIN - 2 * CENTER_TILE - GAP - 2 * SIDE_GAP) / 2; // 261
+const SIDE_TILE = (1200 - 2 * MARGIN - 2 * CENTER_TILE - GAP - 2 * SIDE_GAP) / 2; // 261
 
 /**
  * Grilla de 4 columnas x 2 filas. Las dos columnas del centro forman un
@@ -130,7 +135,7 @@ const SIDE_TILE = (WIDTH - 2 * MARGIN - 2 * CENTER_TILE - GAP - 2 * SIDE_GAP) / 
  * preview grande (publicaciones de Facebook, Telegram, Discord, etc.).
  * Las celdas del centro se llenan primero.
  */
-export function gridCells() {
+export function wideCells() {
   const x = [
     MARGIN,
     MARGIN + SIDE_TILE + SIDE_GAP,
@@ -143,12 +148,27 @@ export function gridCells() {
     top: y[row],
     width: col === 0 || col === 3 ? SIDE_TILE : CENTER_TILE,
     height: TILE_HEIGHT,
-    center: col === 1 || col === 2,
   });
   return [
     cell(1, 0), cell(2, 0), cell(1, 1), cell(2, 1), // centro
     cell(0, 0), cell(3, 0), cell(0, 1), cell(3, 1), // costados
   ];
+}
+
+const SQUARE_MARGIN = 28;
+const SQUARE_TILE = (800 - 2 * SQUARE_MARGIN - GAP) / 2; // 365
+
+/** Grilla 2x2 que llena el cuadrado del formato compacto. */
+export function squareCells() {
+  const at = [SQUARE_MARGIN, SQUARE_MARGIN + SQUARE_TILE + GAP];
+  return [
+    [0, 0], [1, 0], [0, 1], [1, 1],
+  ].map(([col, row]) => ({
+    left: at[col],
+    top: at[row],
+    width: SQUARE_TILE,
+    height: SQUARE_TILE,
+  }));
 }
 
 function tile(cell, children, style = {}) {
@@ -187,14 +207,14 @@ function brandTile(cell) {
   );
 }
 
-export function buildImageTree({ itemsCount, covers }) {
-  const cells = gridCells();
+export function buildImageTree({ itemsCount, covers, format = 'compact' }) {
+  const { width, height } = FORMATS[format];
+  const cells = format === 'full' ? wideCells() : squareCells();
   const count = typeof itemsCount === 'number' ? itemsCount : covers.length;
-  // El "+N" tapa la última portada del centro, que también se ve en el
-  // preview compacto. N cuenta todo lo que no se ve en ese cuadrado (incluida
-  // la portada tapada), así "3 portadas + N" siempre suma el total.
-  const moreIndex = Math.min(covers.length, 4) - 1;
-  const hidden = count > moreIndex + 1 ? count - moreIndex : 0;
+  // El "+N" tapa la última portada. N cuenta todo lo que no se ve (incluida
+  // la portada tapada), así "portadas visibles + N" siempre suma el total.
+  const moreIndex = covers.length - 1;
+  const hidden = count > covers.length ? count - moreIndex : 0;
 
   const children = covers.map((src, index) => {
     const cell = cells[index];
@@ -241,8 +261,8 @@ export function buildImageTree({ itemsCount, covers }) {
   return el(
     {
       position: 'relative',
-      width: WIDTH,
-      height: HEIGHT,
+      width,
+      height,
       backgroundColor: COLORS.bg,
       fontFamily: 'Jakarta',
     },
@@ -250,33 +270,35 @@ export function buildImageTree({ itemsCount, covers }) {
   );
 }
 
-function redirectToFallback(res) {
+function redirectToFallback(res, format) {
   res.statusCode = 302;
-  res.setHeader('Location', '/og-image.jpg');
+  // Genérica con las mismas medidas que declara og-preview para ese formato.
+  res.setHeader('Location', FORMATS[format].fallback);
   res.setHeader('Cache-Control', 'public, max-age=60');
   res.end();
 }
 
 export default async function handler(req, res) {
-  const { kind, shareToken } = getParams(req);
-  if (!isShareKind(kind)) return redirectToFallback(res);
+  const { kind, shareToken, format } = getParams(req);
+  const { width, height, maxCovers } = FORMATS[format];
+  if (!isShareKind(kind)) return redirectToFallback(res, format);
 
   try {
     const share = await fetchShareData(resolveApiBase(), kind, shareToken);
-    if (!share || share.covers.length === 0) return redirectToFallback(res);
+    if (!share || share.covers.length === 0) return redirectToFallback(res, format);
 
     // Bajamos todas al tamaño más alto y elegimos la grilla con las que
     // cargaron de verdad; satori recorta con objectFit: 'cover'.
     const signal = AbortSignal.timeout(COVERS_TIMEOUT_MS);
     const loaded = await Promise.all(
-      share.covers.slice(0, MAX_COVERS).map((url) => loadCover(url, 480, 480, signal)),
+      share.covers.slice(0, maxCovers).map((url) => loadCover(url, 480, 480, signal)),
     );
     const covers = loaded.filter(Boolean);
-    if (covers.length === 0) return redirectToFallback(res);
+    if (covers.length === 0) return redirectToFallback(res, format);
 
     const svg = await satori(
-      buildImageTree({ ...share, covers }),
-      { width: WIDTH, height: HEIGHT, fonts: await loadFonts() },
+      buildImageTree({ ...share, covers, format }),
+      { width, height, fonts: await loadFonts() },
     );
     const jpeg = await sharp(Buffer.from(svg)).jpeg({ quality: JPEG_QUALITY, mozjpeg: true }).toBuffer();
 
@@ -291,6 +313,6 @@ export default async function handler(req, res) {
     res.end(jpeg);
   } catch (error) {
     console.error('[og-image] no se pudo generar la miniatura', error);
-    redirectToFallback(res);
+    redirectToFallback(res, format);
   }
 }
