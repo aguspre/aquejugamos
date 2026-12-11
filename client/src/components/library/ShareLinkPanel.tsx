@@ -2,17 +2,15 @@ import {
   Check,
   Copy,
   ExternalLink,
-  // Íconos de marca: deprecados en lucide (se quitan en v1); reemplazar si se actualiza.
-  Facebook,
   Link2,
   Link2Off,
   Loader2,
-  MessageCircle,
   RefreshCw,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { shareApi } from '../../api/endpoints';
+import { FacebookIcon, WhatsAppIcon } from '../ui/BrandIcons';
 import { useAuth } from '../../context/AuthContext';
 import type { ShareKind } from '../../types/domain';
 import { buildPublicShareUrl, type ShareLinkFormat } from '../../utils/sale';
@@ -197,7 +195,7 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
               rel="noreferrer"
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest-600 px-3 text-sm font-bold text-white hover:bg-forest-700 transition"
             >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              <WhatsAppIcon className="h-4 w-4" />
               Compartir por WhatsApp
               <span className="sr-only"> (se abre en otra pestaña o en la app)</span>
             </a>
@@ -209,7 +207,7 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
               {copied === 'full' ? (
                 <Check className="h-4 w-4 text-forest-600" aria-hidden="true" />
               ) : (
-                <Facebook className="h-4 w-4" aria-hidden="true" />
+                <FacebookIcon className="h-4 w-4" />
               )}
               {copied === 'full' ? '¡Copiado!' : 'Copiar para Facebook'}
             </button>
