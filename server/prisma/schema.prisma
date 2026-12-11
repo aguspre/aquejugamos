@@ -164,6 +164,8 @@ model UserGame {
   notes          String?        @db.Text
   /// Idioma de la copia física (código: es, en, de, fr, pt, it, independent)
   language       String?        @db.VarChar(24)
+  /// Nombre en español del juego para esta copia (lo carga el dueño; se muestra en la venta)
+  nameEs         String?        @map("name_es") @db.VarChar(200)
   /// Catálogo de venta: el juego se publica en el link público de venta
   forSale        Boolean        @default(false) @map("for_sale")
   salePrice      Decimal?       @map("sale_price") @db.Decimal(12, 2)

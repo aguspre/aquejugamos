@@ -1,4 +1,5 @@
 import type { SaleCondition, WishlistPriority } from '../types/domain';
+import { isGameLanguage } from './gameLanguage';
 
 export const SALE_CONDITION_OPTIONS: { id: SaleCondition; label: string; hint: string }[] = [
   { id: 'new_sealed', label: 'Nuevo / cerrado', hint: 'Sin abrir, con el film original' },
@@ -82,4 +83,26 @@ export function cleanStoreTitleForSearch(title: string): string {
     .replace(/juego de mesa|board ?game|en español|español|nuevo|original/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function sameName(a: string, b: string) {
+  const clean = (text: string) =>
+    text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  return clean(a) === clean(b);
+}
+
+/**
+ * Título de un juego en venta: el nombre en español y, si la copia está en
+ * otro idioma, el nombre original entre paréntesis.
+ * Ej.: "El gato en la caja (Cat in the Box)".
+ */
+export function saleGameTitle(
+  name: string,
+  nameEs: string | null | undefined,
+  language: string | null | undefined,
+): string {
+  const spanish = nameEs?.trim();
+  if (!spanish) return name;
+  const otherLanguage = isGameLanguage(language) && language !== 'es' && language !== 'independent';
+  return otherLanguage && !sameName(spanish, name) ? `${spanish} (${name})` : spanish;
 }

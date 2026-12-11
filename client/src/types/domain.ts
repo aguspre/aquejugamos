@@ -78,6 +78,8 @@ export interface LibraryGameItem extends Game {
   personalRating?: number;
   notes?: string;
   language?: string;
+  /** Nombre en español de la copia (lo carga el dueño para la venta). */
+  nameEs?: string | null;
   /** Catálogo de venta */
   forSale?: boolean;
   salePrice?: number | null;
@@ -142,6 +144,7 @@ export interface PublicSaleItem {
   notes: string | null;
   listedAt: string | null;
   language: string | null;
+  nameEs: string | null;
   game: CatalogGameSummary;
 }
 

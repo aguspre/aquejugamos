@@ -67,6 +67,7 @@ export async function getPublicSaleCatalog(token: string) {
       saleNotes: true,
       saleListedAt: true,
       language: true,
+      nameEs: true,
       game: { select: wishlistGameSelect },
     },
     orderBy: { game: { name: 'asc' } },
@@ -81,6 +82,7 @@ export async function getPublicSaleCatalog(token: string) {
       notes: entry.saleNotes,
       listedAt: entry.saleListedAt,
       language: entry.language,
+      nameEs: entry.nameEs,
       game: serializeWishlistGame(entry.game)!,
     })),
   };

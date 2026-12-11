@@ -341,6 +341,7 @@ export const libraryApi = {
       personalRating?: number | null;
       notes?: string | null;
       language?: GameLanguage | null;
+      nameEs?: string | null;
       forSale?: boolean;
       salePrice?: number | null;
       saleCurrency?: string;

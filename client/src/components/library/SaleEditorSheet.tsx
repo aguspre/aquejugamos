@@ -4,10 +4,17 @@ import { ApiError } from '../../api/client';
 import type { LibraryItemPatch } from '../../context/AppStateContext';
 import type { LibraryGameItem, SaleCondition } from '../../types/domain';
 import {
+  GAME_LANGUAGES,
+  GAME_LANGUAGE_META,
+  isGameLanguage,
+  type GameLanguage,
+} from '../../utils/gameLanguage';
+import {
   CURRENCY_OPTIONS,
   SALE_CONDITION_OPTIONS,
   formatPrice,
   parsePriceInput,
+  saleGameTitle,
 } from '../../utils/sale';
 import { Sheet } from '../ui/Sheet';
 
@@ -28,6 +35,8 @@ export function SaleEditorSheet({ game, onClose, onSave }: SaleEditorSheetProps)
   const [currency, setCurrency] = useState('ARS');
   const [condition, setCondition] = useState<SaleCondition | null>('good');
   const [notes, setNotes] = useState('');
+  const [language, setLanguage] = useState<GameLanguage | null>(null);
+  const [nameEs, setNameEs] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,6 +46,8 @@ export function SaleEditorSheet({ game, onClose, onSave }: SaleEditorSheetProps)
     setCurrency(game.saleCurrency ?? 'ARS');
     setCondition(game.saleCondition ?? 'good');
     setNotes(game.saleNotes ?? '');
+    setLanguage(isGameLanguage(game.language) ? game.language : null);
+    setNameEs(game.nameEs ?? '');
     setError(null);
     // Solo al abrir otro juego: no pisar lo que se está escribiendo si la
     // ludoteca se actualiza (update optimista / rollback) con la hoja abierta.
@@ -48,6 +59,7 @@ export function SaleEditorSheet({ game, onClose, onSave }: SaleEditorSheetProps)
   const isListed = Boolean(game.forSale);
   const parsedPrice = parsePriceInput(priceInput);
   const priceInvalid = priceInput.trim() !== '' && parsedPrice === null;
+  const previewTitle = saleGameTitle(game.name, nameEs, language);
 
   const save = async (forSale: boolean) => {
     setSaving(true);
@@ -61,6 +73,8 @@ export function SaleEditorSheet({ game, onClose, onSave }: SaleEditorSheetProps)
               saleCurrency: currency,
               saleCondition: condition,
               saleNotes: notes.trim() || null,
+              language,
+              nameEs: nameEs.trim() || null,
             }
           : {}),
       });
@@ -129,6 +143,41 @@ export function SaleEditorSheet({ game, onClose, onSave }: SaleEditorSheetProps)
             precio.
           </p>
         </div>
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="block space-y-1">
+            <span className="block text-xs font-bold text-ink">Nombre en español</span>
+            <input
+              value={nameEs}
+              onChange={(e) => setNameEs(e.target.value)}
+              maxLength={200}
+              autoComplete="off"
+              placeholder={game.name}
+              className="w-full min-h-11 rounded-xl border border-border bg-canvas/70 px-3.5 text-base sm:text-sm font-semibold text-ink focus:border-forest-600 focus:bg-surface focus:outline-none"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="block text-xs font-bold text-ink">Idioma de tu copia</span>
+            <select
+              value={language ?? ''}
+              onChange={(e) =>
+                setLanguage(isGameLanguage(e.target.value) ? e.target.value : null)
+              }
+              className="w-full min-h-11 rounded-xl border border-border bg-canvas/70 px-3 text-base sm:text-sm font-semibold text-ink focus:border-forest-600 focus:outline-none"
+            >
+              <option value="">Sin especificar</option>
+              {GAME_LANGUAGES.map((code) => (
+                <option key={code} value={code}>
+                  {GAME_LANGUAGE_META[code].flag} {GAME_LANGUAGE_META[code].label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p className="-mt-2 text-xs text-ink-subtle">
+          Se verá como <strong className="font-bold text-ink">{previewTitle}</strong>. El idioma
+          también se actualiza en tu ludoteca.
+        </p>
 
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <label className="space-y-1">

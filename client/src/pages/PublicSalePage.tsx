@@ -5,10 +5,10 @@ import { ApiError } from '../api/client';
 import { publicApi } from '../api/endpoints';
 import { mapUserSummary } from '../api/mappers';
 import { PublicPageShell, PublicState } from '../components/public/PublicPageShell';
-import { LanguageBadge } from '../components/ui/LanguageBadge';
+import { SaleLanguageDetail } from '../components/library/SaleLanguageDetail';
 import { UserAvatar } from '../components/ui/UserAvatar';
 import type { PublicOwner, PublicSaleItem } from '../types/domain';
-import { formatPrice, saleConditionLabel } from '../utils/sale';
+import { formatPrice, saleConditionLabel, saleGameTitle } from '../utils/sale';
 
 function Cover({ src, name }: { src: string | null; name: string }) {
   const [failed, setFailed] = useState(false);
@@ -70,7 +70,15 @@ export function PublicSalePage() {
 
   const visible = useMemo(() => {
     const q = normalize(query.trim());
-    return q ? items.filter((item) => normalize(item.game.name).includes(q)) : items;
+    const withTitles = items.map((item) => ({
+      item,
+      title: saleGameTitle(item.game.name, item.nameEs, item.language),
+    }));
+    return q
+      ? withTitles.filter(({ title, item }) =>
+          normalize(`${title} ${item.game.name}`).includes(q),
+        )
+      : withTitles;
   }, [items, query]);
 
   return (
@@ -136,7 +144,7 @@ export function PublicSalePage() {
           )}
 
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {visible.map((item) => {
+            {visible.map(({ item, title }) => {
               const { game } = item;
               const price = formatPrice(item.price, item.currency);
               const condition = saleConditionLabel(item.condition);
@@ -149,7 +157,7 @@ export function PublicSalePage() {
               return (
                 <li key={game.id} className="tabletop-card flex flex-col overflow-hidden">
                   <div className="relative aspect-[16/10] w-full overflow-hidden bg-canvas-subtle">
-                    <Cover src={game.imageUrl ?? game.thumbnailUrl} name={game.name} />
+                    <Cover src={game.imageUrl ?? game.thumbnailUrl} name={title} />
                     {condition && (
                       <span className="absolute left-2.5 top-2.5 rounded-full border border-forest-700/30 bg-forest-600/92 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
                         {condition}
@@ -158,10 +166,7 @@ export function PublicSalePage() {
                   </div>
                   <div className="flex flex-1 flex-col gap-2.5 p-4">
                     <div>
-                      <h2 className="text-[15px] font-bold leading-snug text-ink">
-                        {game.name}
-                        <LanguageBadge language={item.language} className="ml-1.5 -translate-y-px" />
-                      </h2>
+                      <h2 className="text-[15px] font-bold leading-snug text-ink">{title}</h2>
                       <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-xs text-ink-muted num-tabular">
                         {(game.yearPublished ?? 0) > 0 && <span>{game.yearPublished}</span>}
                         {players && (
@@ -177,6 +182,7 @@ export function PublicSalePage() {
                           </span>
                         )}
                         {game.isExpansion && <span>Expansión</span>}
+                        <SaleLanguageDetail language={item.language} />
                       </p>
                     </div>
                     {item.notes && (

@@ -55,6 +55,14 @@ export const updateLibraryItemSchema = z.object({
   personalRating: z.number().min(1).max(10).nullable().optional(),
   notes: z.string().trim().max(2000).nullable().optional(),
   language: z.enum(GAME_LANGUAGES).nullable().optional(),
+  /** Nombre en español de la copia; vacío lo borra (se usa el nombre de BGG). */
+  nameEs: z
+    .string()
+    .trim()
+    .max(200, 'El nombre puede tener hasta 200 caracteres')
+    .transform((value) => value || null)
+    .nullable()
+    .optional(),
   // Catálogo de venta
   forSale: z.boolean().optional(),
   salePrice: z.number().min(0.01, 'El precio debe ser mayor a 0').max(1_000_000_000).nullable().optional(),

@@ -14,8 +14,10 @@ function serializeSaleFields(entry: {
   saleCondition: string | null;
   saleNotes: string | null;
   saleListedAt: Date | null;
+  nameEs: string | null;
 }) {
   return {
+    nameEs: entry.nameEs,
     forSale: entry.forSale,
     salePrice: decimalToNumber(entry.salePrice),
     saleCurrency: entry.saleCurrency,
@@ -91,6 +93,7 @@ export async function listUserLibrary(userId: string, filters: ListLibraryQuery)
       personalRating: true,
       notes: true,
       language: true,
+      nameEs: true,
       forSale: true,
       salePrice: true,
       saleCurrency: true,
@@ -199,6 +202,7 @@ export async function updateUserLibraryItem(
       ...(ratingDecimal !== undefined ? { personalRating: ratingDecimal } : {}),
       ...(input.notes !== undefined ? { notes: input.notes } : {}),
       ...(input.language !== undefined ? { language: input.language } : {}),
+      ...(input.nameEs !== undefined ? { nameEs: input.nameEs } : {}),
       ...(forSaleChanged
         ? { forSale: nextForSale, saleListedAt: nextForSale ? new Date() : null }
         : {}),

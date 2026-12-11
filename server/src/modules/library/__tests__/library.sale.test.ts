@@ -26,6 +26,7 @@ function updatedRow(data: Record<string, unknown>) {
     personalRating: null,
     notes: null,
     language: null,
+    nameEs: null,
     forSale: false,
     salePrice: null,
     saleCurrency: 'ARS',

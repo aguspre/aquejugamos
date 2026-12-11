@@ -105,6 +105,7 @@ export interface ApiLibraryItem {
   personalRating: number | null;
   notes: string | null;
   language?: string | null;
+  nameEs?: string | null;
   forSale?: boolean;
   salePrice?: number | null;
   saleCurrency?: string;
@@ -447,6 +448,7 @@ export function mapLibraryItem(item: ApiLibraryItem): LibraryGameItem {
     personalRating: item.personalRating ?? undefined,
     notes: item.notes ?? undefined,
     language: item.language ?? undefined,
+    nameEs: item.nameEs ?? null,
     forSale: item.forSale ?? false,
     salePrice: item.salePrice ?? null,
     saleCurrency: item.saleCurrency ?? 'ARS',
