@@ -1,6 +1,6 @@
 import { GroupRole, Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma.js';
-import { badRequest, forbidden, notFound } from '../../utils/errors.js';
+import { badRequest, conflict, forbidden, notFound } from '../../utils/errors.js';
 import { assertGroupMember } from '../groups/groups.service.js';
 import { getBggGuard } from '../bgg/bgg.guard.js';
 import { upsertGamesFromBgg } from '../bgg/bgg.service.js';
@@ -252,7 +252,30 @@ async function assertPlayersBelongToGroup(
   }
 }
 
+/**
+ * Si el cliente mandó su propio id y la partida ya existe, devuelve esa partida
+ * (reintento de la app sin conexión). Si el id es de otro usuario, es un conflicto.
+ */
+async function findRetriedPlayLog(userId: string, id: string) {
+  const existing = await prisma.playLog.findUnique({
+    relationLoadStrategy: 'join',
+    where: { id },
+    include: PLAY_LOG_INCLUDE,
+  });
+  if (!existing) return null;
+  if (existing.createdBy !== userId) {
+    throw conflict('Ese id de partida ya está en uso', 'PLAY_LOG_ID_TAKEN');
+  }
+  return formatPlayLog(existing);
+}
+
+/** Crea una partida. `created` es false si era un reintento con un id ya registrado. */
 export async function createPlayLog(userId: string, input: CreatePlayLogInput) {
+  if (input.id) {
+    const retried = await findRetriedPlayLog(userId, input.id);
+    if (retried) return { playLog: retried, created: false };
+  }
+
   let resolvedGroupId = input.groupId ?? null;
 
   if (input.sessionId) {
@@ -275,30 +298,45 @@ export async function createPlayLog(userId: string, input: CreatePlayLogInput) {
   await assertPlayersExist(userId, resolvedGroupId, playerIds);
   await assertPlayersBelongToGroup(resolvedGroupId, playerIds);
 
-  const created = await prisma.playLog.create({
-    relationLoadStrategy: 'join',
-    data: {
-      sessionId: input.sessionId ?? null,
-      groupId: resolvedGroupId,
-      gameId: game.id,
-      playedAt: input.playedAt ?? new Date(),
-      durationMinutes: input.durationMinutes ?? game.playingTimeMinutes ?? null,
-      notes: input.notes ?? null,
-      createdBy: userId,
-      players: {
-        createMany: {
-          data: Array.from(uniquePlayersMap.values()).map((p) => ({
-            userId: p.userId,
-            score: p.score ?? null,
-            isWinner: p.isWinner ?? false,
-          })),
+  let created: PlayLogWithRelations;
+  try {
+    created = await prisma.playLog.create({
+      relationLoadStrategy: 'join',
+      data: {
+        ...(input.id ? { id: input.id } : {}),
+        sessionId: input.sessionId ?? null,
+        groupId: resolvedGroupId,
+        gameId: game.id,
+        playedAt: input.playedAt ?? new Date(),
+        durationMinutes: input.durationMinutes ?? game.playingTimeMinutes ?? null,
+        notes: input.notes ?? null,
+        createdBy: userId,
+        players: {
+          createMany: {
+            data: Array.from(uniquePlayersMap.values()).map((p) => ({
+              userId: p.userId,
+              score: p.score ?? null,
+              isWinner: p.isWinner ?? false,
+            })),
+          },
         },
       },
-    },
-    include: PLAY_LOG_INCLUDE,
-  });
+      include: PLAY_LOG_INCLUDE,
+    });
+  } catch (error) {
+    // Dos reintentos simultáneos con el mismo id: gana el primero.
+    if (
+      input.id &&
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      const retried = await findRetriedPlayLog(userId, input.id);
+      if (retried) return { playLog: retried, created: false };
+    }
+    throw error;
+  }
 
-  return formatPlayLog(created);
+  return { playLog: formatPlayLog(created), created: true };
 }
 
 export async function updatePlayLog(

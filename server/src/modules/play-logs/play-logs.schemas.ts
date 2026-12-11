@@ -31,6 +31,11 @@ const gameRefFields = {
 
 export const createPlayLogSchema = z
   .object({
+    /**
+     * Id generado por el cliente (app mobile sin conexión). Si ya existe una
+     * partida de este usuario con ese id, el alta no se repite.
+     */
+    id: z.string().uuid('id inválido').optional(),
     sessionId: z.string().uuid().nullable().optional(),
     groupId: z.string().uuid().nullable().optional(),
     ...gameRefFields,
