@@ -33,25 +33,11 @@ import type {
   ApiSessionRsvpDelta,
   ApiSessionSeriesSummary,
   ApiSessionVotesSnapshot,
-  ApiUserSummary,
 } from './mappers';
+export type { AuthUserResponse, BootstrapResponse, GuestScope } from '@aquejugamos/shared/api-types';
+import type { AuthUserResponse, BootstrapResponse, GuestScope } from '@aquejugamos/shared/api-types';
 
-export interface AuthUserResponse extends ApiUserSummary {
-  email: string;
-  firebaseUid?: string | null;
-  lastBggSyncAt: string | null;
-  createdAt: string;
-  isAdmin?: boolean;
-}
 
-export interface BootstrapResponse {
-  user: AuthUserResponse;
-  isGuest: boolean;
-  guestScope: GuestScope | null;
-  groups: ApiGroup[];
-  sessions: ApiSessionListItem[];
-  libraryCount: number;
-}
 
 export interface BackendRouteMetric {
   key: string;
@@ -169,13 +155,6 @@ export interface InvitePreviewSession {
 
 export type InvitePreview = InvitePreviewGroup | InvitePreviewSession;
 
-export interface GuestScope {
-  kind: 'group' | 'session';
-  groupId?: string | null;
-  sessionId?: string | null;
-  groupName: string | null;
-  targetSessionId?: string | null;
-}
 
 export interface BggSyncQuota {
   dailyLimit: number;

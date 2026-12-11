@@ -1,0 +1,20 @@
+{
+  "name": "@aquejugamos/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tipos del dominio, tipos de la API y cliente HTTP compartidos por la web y la app mobile",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./domain": "./src/domain.ts",
+    "./api-types": "./src/api-types.ts",
+    "./http": "./src/http.ts",
+    "./push": "./src/push.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}

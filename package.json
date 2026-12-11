@@ -5,7 +5,8 @@
   "description": "Ludoteca colaborativa para juntadas de juegos de mesa",
   "workspaces": [
     "client",
-    "server"
+    "server",
+    "packages/*"
   ],
   "scripts": {
     "dev:server": "npm run dev --workspace=server",
