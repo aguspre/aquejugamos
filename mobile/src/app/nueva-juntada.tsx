@@ -50,7 +50,7 @@ const TIME_FORMAT = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: 
 
 export default function NewSessionScreen() {
   const c = usePalette();
-  const groupsData = useRemoteData(async () => (await api.groups.list()).groups);
+  const groupsData = useRemoteData(async () => (await api.groups.list()).groups, [], { cacheKey: 'groups' });
   const groups = groupsData.data ?? [];
   const [groupId, setGroupId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
