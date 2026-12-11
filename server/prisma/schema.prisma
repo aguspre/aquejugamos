@@ -68,6 +68,10 @@ model User {
   displayName        String    @map("display_name")
   avatarUrl          String?   @map("avatar_url")
   bggUsername        String?   @map("bgg_username")
+  /// Teléfono de contacto opcional en formato E.164 (+5491112345678). Privado: solo lo ve el dueño.
+  phone              String?   @db.VarChar(16)
+  /// Opt-in: mostrar el teléfono en el catálogo público de venta (requiere phone).
+  showPhoneOnSale    Boolean   @default(false) @map("show_phone_on_sale")
   lastBggSyncAt      DateTime? @map("last_bgg_sync_at")
   /// Token del link público del catálogo de venta (null = no compartido)
   saleShareToken     String?   @unique @map("sale_share_token") @db.VarChar(32)

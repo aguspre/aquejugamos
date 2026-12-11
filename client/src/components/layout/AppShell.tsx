@@ -280,11 +280,22 @@ export function AppShell({ children }: AppShellProps) {
         <div className="p-4 border-t border-border space-y-2.5">
           {isAuthenticated ? (
             <div className="rounded-xl bg-surface border border-border/80 p-2.5 space-y-2.5">
-              <div className="flex items-center gap-3">
+              <NavLink
+                to="/profile"
+                title="Ver mi perfil"
+                className={({ isActive }) =>
+                  `-m-1 flex items-center gap-3 rounded-lg p-1 transition ${
+                    isActive ? "bg-forest-50" : "hover:bg-canvas-subtle"
+                  }`
+                }
+              >
+                {/* alt="" a propósito: el link ya se nombra con el texto de al
+                    lado ("Mi perfil: {nombre}"). Con alt={nombre} el lector de
+                    pantalla anunciaría el nombre dos veces. */}
                 {currentUser.avatarUrl ? (
                   <img
                     src={currentUser.avatarUrl}
-                    alt={currentUser.displayName}
+                    alt=""
                     referrerPolicy="no-referrer"
                     className="h-9 w-9 shrink-0 rounded-full object-cover border border-border"
                   />
@@ -298,6 +309,7 @@ export function AppShell({ children }: AppShellProps) {
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-ink truncate">
+                    <span className="sr-only">Mi perfil: </span>
                     {currentUser.displayName}
                   </p>
                   <p className="text-[11px] font-medium text-ink-muted truncate">
@@ -306,7 +318,7 @@ export function AppShell({ children }: AppShellProps) {
                       : firebaseUser?.email}
                   </p>
                 </div>
-              </div>
+              </NavLink>
 
               <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-2">
                 {backendSyncStatus === "synced" && (
@@ -459,22 +471,36 @@ export function AppShell({ children }: AppShellProps) {
                   <Activity className="h-3.5 w-3.5" aria-hidden="true" />
                 </NavLink>
               )}
-              {currentUser.avatarUrl ? (
-                <img
-                  src={currentUser.avatarUrl}
-                  alt={currentUser.displayName}
-                  referrerPolicy="no-referrer"
-                  className="h-8 w-8 rounded-full object-cover border border-border"
-                />
-              ) : (
-                <span
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-bold text-white"
-                  style={{ backgroundColor: currentUser.accentColor }}
-                  title={currentUser.displayName}
-                >
-                  {currentUser.initials}
-                </span>
-              )}
+              <NavLink
+                to="/profile"
+                aria-label={`Mi perfil (${currentUser.displayName})`}
+                title="Mi perfil"
+                className={({ isActive }) =>
+                  `inline-flex rounded-full ring-offset-2 ring-offset-canvas transition ${
+                    isActive ? "ring-2 ring-forest-600" : "hover:ring-2 hover:ring-border-strong"
+                  }`
+                }
+              >
+                {/* alt="" y aria-hidden a propósito: el nombre del link sale de su
+                    aria-label ("Mi perfil ({nombre})"); la foto y las iniciales
+                    son decorativas y no deben repetirlo. */}
+                {currentUser.avatarUrl ? (
+                  <img
+                    src={currentUser.avatarUrl}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="h-8 w-8 rounded-full object-cover border border-border"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-bold text-white"
+                    style={{ backgroundColor: currentUser.accentColor }}
+                  >
+                    {currentUser.initials}
+                  </span>
+                )}
+              </NavLink>
               <button
                 type="button"
                 onClick={() => void handleSignOut()}

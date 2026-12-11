@@ -23,6 +23,9 @@ export interface PublicUser {
   displayName: string;
   avatarUrl: string | null;
   bggUsername: string | null;
+  /** Privado: este objeto solo se devuelve al propio usuario. */
+  phone: string | null;
+  showPhoneOnSale: boolean;
   lastBggSyncAt: Date | null;
   createdAt: Date;
   isAdmin?: boolean;
@@ -40,6 +43,8 @@ export function toPublicUser(
     displayName: user.displayName,
     avatarUrl: user.avatarUrl,
     bggUsername: user.bggUsername,
+    phone: user.phone,
+    showPhoneOnSale: user.showPhoneOnSale,
     lastBggSyncAt: user.lastBggSyncAt,
     createdAt: user.createdAt,
     isAdmin: isUserAdminEmail(user.email, verified),
@@ -372,14 +377,39 @@ export async function updateUserProfile(
   input: UpdateProfileInput,
   options?: { emailVerified?: boolean },
 ): Promise<PublicUser> {
-  const user = await prisma.user.update({
-    where: { id: userId },
-    data: {
-      ...(input.displayName !== undefined ? { displayName: input.displayName } : {}),
-      ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl } : {}),
-      ...(input.bggUsername !== undefined ? { bggUsername: input.bggUsername } : {}),
-    },
-  });
+  // Mostrar el teléfono en el catálogo de venta exige tener uno:
+  // - borrar el teléfono apaga la opción (aunque el pedido intente activarla);
+  // - activarla sin mandar teléfono exige uno ya guardado. Se chequea en el
+  //   mismo UPDATE para que un borrado concurrente no deje flag=true sin phone.
+  const showPhoneOnSale = input.phone === null ? false : input.showPhoneOnSale;
+  const needsStoredPhone = showPhoneOnSale === true && input.phone === undefined;
+
+  let user: User;
+  try {
+    user = await prisma.user.update({
+      where: { id: userId, ...(needsStoredPhone ? { phone: { not: null } } : {}) },
+      data: {
+        ...(input.displayName !== undefined ? { displayName: input.displayName } : {}),
+        ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl } : {}),
+        ...(input.bggUsername !== undefined ? { bggUsername: input.bggUsername } : {}),
+        ...(input.phone !== undefined ? { phone: input.phone } : {}),
+        ...(showPhoneOnSale !== undefined ? { showPhoneOnSale } : {}),
+      },
+    });
+  } catch (error) {
+    if (
+      needsStoredPhone &&
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2025'
+    ) {
+      throw badRequest(
+        'Cargá un teléfono para poder mostrarlo en tu catálogo de venta',
+        undefined,
+        'PHONE_REQUIRED',
+      );
+    }
+    throw error;
+  }
 
   setCachedFirebaseUser(user);
   return toPublicUser(user, options);
