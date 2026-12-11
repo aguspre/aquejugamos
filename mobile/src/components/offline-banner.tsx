@@ -18,11 +18,16 @@ export function OfflineBanner() {
   const parts: string[] = [];
   if (!online) parts.push('Sin conexión: ves lo guardado en el celu.');
   if (pending > 0) {
-    parts.push(
-      syncing && online
-        ? 'Enviando cambios…'
-        : `${pending} ${pending === 1 ? 'cambio espera' : 'cambios esperan'} conexión.`,
-    );
+    const plural = pending !== 1;
+    if (syncing && online) parts.push('Enviando cambios…');
+    else if (!online) parts.push(`${pending} ${plural ? 'cambios esperan' : 'cambio espera'} conexión.`);
+    else {
+      // Hay red pero no salieron (servidor caído o sesión vencida): se muestra el motivo.
+      const reason = items.find((i) => i.status === 'pending' && i.lastError)?.lastError;
+      parts.push(
+        `${pending} ${plural ? 'cambios no se pudieron' : 'cambio no se pudo'} enviar todavía${reason ? `: ${reason}` : '.'}`,
+      );
+    }
   }
   if (failed > 0) {
     parts.push(`${failed} ${failed === 1 ? 'cambio no se pudo' : 'cambios no se pudieron'} enviar.`);

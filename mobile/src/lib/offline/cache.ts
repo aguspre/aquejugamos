@@ -28,6 +28,8 @@ export async function writeCache(key: string, value: unknown, userId = currentUs
   if (!userId) return;
   try {
     const db = await getDb();
+    // Si se cerró la sesión mientras tanto, no se vuelve a guardar nada de esa cuenta.
+    if (currentUserId() !== userId) return;
     await db.runAsync(
       'INSERT OR REPLACE INTO cache (user_id, key, value, updated_at) VALUES (?, ?, ?, ?)',
       userId,

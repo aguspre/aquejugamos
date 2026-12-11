@@ -75,8 +75,9 @@ export default function GameScreen() {
     setActionError(null);
     try {
       // Sin conexión queda en la cola y se manda al volver la red.
-      await runOrQueue({ kind: 'library.update', gameId: item.gameId, status });
-      patchLibraryItem(item.gameId, { status });
+      const result = await runOrQueue({ kind: 'library.update', gameId: item.gameId, status });
+      // Si quedó en la cola, ya se ve aplicado desde ahí.
+      if (result === 'sent') patchLibraryItem(item.gameId, { status });
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'No se pudo guardar.');
     } finally {
@@ -93,10 +94,10 @@ export default function GameScreen() {
         onPress: async () => {
           setSaving(true);
           try {
-            await runOrQueue({ kind: 'library.remove', gameId: item.gameId });
+            const result = await runOrQueue({ kind: 'library.remove', gameId: item.gameId });
             // Primero se vuelve, así no se ve "no está en tu ludoteca" durante la animación.
             router.back();
-            setTimeout(() => removeLibraryItem(item.gameId), 400);
+            if (result === 'sent') setTimeout(() => removeLibraryItem(item.gameId), 400);
           } catch (e) {
             setActionError(e instanceof Error ? e.message : 'No se pudo quitar.');
             setSaving(false);

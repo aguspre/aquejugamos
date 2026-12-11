@@ -103,6 +103,25 @@ describe('createPlayLog con id del cliente', () => {
     );
     const result = await createPlayLog(USER, input(true));
     expect(result).toMatchObject({ created: false, playLog: { id: LOG } });
+    expect(playLogCreateMock).toHaveBeenCalledTimes(1);
+    expect(playLogFindUniqueMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('si el choque es contra una partida de otro usuario, responde 409', async () => {
+    playLogFindUniqueMock.mockResolvedValueOnce(null).mockResolvedValueOnce(row(OTHER));
+    playLogCreateMock.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('duplicado', { code: 'P2002', clientVersion: 'test' }),
+    );
+    await expect(createPlayLog(USER, input(true))).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it('un P2002 sin partida existente se relanza', async () => {
+    const duplicate = new Prisma.PrismaClientKnownRequestError('duplicado', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+    playLogCreateMock.mockRejectedValue(duplicate);
+    await expect(createPlayLog(USER, input(true))).rejects.toBe(duplicate);
   });
 
   it('rechaza un id que no es UUID', () => {

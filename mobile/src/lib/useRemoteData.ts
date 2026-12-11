@@ -72,6 +72,11 @@ export function useRemoteData<T>(load: () => Promise<T>, deps: unknown[] = [], o
     const gen = ++generation.current;
     freshLoaded.current = false;
     networkFailed.current = false;
+    // Con caché, los datos de otra clave no se muestran como si fueran de esta.
+    if (cacheKeyRef.current) {
+      hasDataRef.current = false;
+      setData(null);
+    }
     setOffline(false);
     setLoading(true);
     const cacheKey = cacheKeyRef.current;

@@ -41,6 +41,8 @@ interface OutboxRow {
 const MAX_SERVER_ERRORS = 5;
 
 let items: OutboxItem[] = [];
+// Usuario cuya cola está cargada en `items` (null: todavía no se leyó de SQLite).
+let loadedFor: string | null = null;
 let syncing = false;
 let snapshot = { items, syncing };
 const listeners = new Set<() => void>();
@@ -76,6 +78,7 @@ export async function refreshOutbox(): Promise<void> {
   const userId = currentUserId();
   if (!userId) {
     items = [];
+    loadedFor = null;
     emit();
     return;
   }
@@ -87,10 +90,28 @@ export async function refreshOutbox(): Promise<void> {
     );
     if (currentUserId() !== userId) return;
     items = rows.map(toItem);
+    loadedFor = userId;
     emit();
   } catch {
     // Si no se puede leer la base, la cola queda como estaba en memoria.
   }
+}
+
+/** Lee la cola de SQLite si todavía no se cargó para el usuario actual (p. ej. recién abierta la app). */
+export async function ensureOutboxLoaded(): Promise<void> {
+  const userId = currentUserId();
+  if (userId && loadedFor !== userId) await refreshOutbox();
+}
+
+/** Después de mandar un cambio directo, los viejos del mismo juego ya no valen. */
+async function dropSuperseded(op: OutboxOp): Promise<void> {
+  const userId = currentUserId();
+  const target = targetOf(op);
+  if (!userId || !target) return;
+  if (!items.some((i) => targetOf(i.op) === target)) return;
+  const db = await getDb();
+  await db.runAsync('DELETE FROM outbox WHERE user_id = ? AND target = ?', userId, target);
+  await refreshOutbox();
 }
 
 async function enqueue(op: OutboxOp): Promise<void> {
@@ -101,7 +122,7 @@ async function enqueue(op: OutboxOp): Promise<void> {
   await db.withTransactionAsync(async () => {
     if (target) {
       await db.runAsync(
-        "DELETE FROM outbox WHERE user_id = ? AND target = ? AND status = 'pending'",
+        'DELETE FROM outbox WHERE user_id = ? AND target = ?',
         userId,
         target,
       );
@@ -140,6 +161,9 @@ async function execute(op: OutboxOp): Promise<void> {
 }
 
 function describeFailure(op: OutboxOp, error: unknown): string {
+  if (error instanceof ApiError && error.status === 401) {
+    return 'Tu sesión venció: volvé a iniciar sesión para mandarlo.';
+  }
   if (op.kind === 'library.update' && error instanceof ApiError && error.status === 404) {
     return 'El juego ya no estaba en tu ludoteca (lo sacaron desde otro dispositivo).';
   }
@@ -172,6 +196,8 @@ export function flushOutbox(): Promise<void> {
         );
         if (!row) break;
         const item = toItem(row);
+        // Si cambió la sesión mientras tanto, no se manda con el token de otra cuenta.
+        if (currentUserId() !== userId) break;
         try {
           await execute(item.op);
           await db.runAsync('DELETE FROM outbox WHERE id = ?', item.id);
@@ -203,6 +229,8 @@ export function flushOutbox(): Promise<void> {
     }
   })().finally(() => {
     flushing = null;
+    // Si entró otra cuenta durante el envío, se manda su cola.
+    if (currentUserId() && currentUserId() !== userId) void flushOutbox();
   });
   return flushing;
 }
@@ -212,10 +240,14 @@ export function flushOutbox(): Promise<void> {
  * Si no hay red, lo guarda en la cola. Los errores que no son de red se lanzan.
  */
 export async function runOrQueue(op: OutboxOp): Promise<'sent' | 'queued'> {
+  // Recién abierta la app la cola puede no estar en memoria: sin esto, un cambio
+  // nuevo saldría antes que uno viejo guardado y el viejo lo pisaría después.
+  await ensureOutboxLoaded();
   const hasPending = items.some((i) => i.status === 'pending');
   if (!hasPending && isOnline()) {
     try {
       await execute(op);
+      await dropSuperseded(op).catch(() => undefined);
       return 'sent';
     } catch (error) {
       if (!isNetworkError(error)) throw error;
@@ -253,7 +285,14 @@ export function getOutboxItems(): OutboxItem[] {
 /** Al cerrar sesión. */
 export function resetOutboxMemory() {
   items = [];
+  loadedFor = null;
   emit();
+}
+
+/** Avisa cada vez que cambia la cola en memoria (alta, envío, descarte, fallo). */
+export function subscribeOutbox(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 export function useOutbox() {

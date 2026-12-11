@@ -4,7 +4,13 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { api } from './api';
 import { readCache, writeCache } from './offline/cache';
 import { isNetworkError } from './offline/network';
-import { getOutboxItems } from './offline/outbox';
+import {
+  ensureOutboxLoaded,
+  getOutboxItems,
+  onOutboxSynced,
+  subscribeOutbox,
+  type OutboxOp,
+} from './offline/outbox';
 
 const CACHE_KEY = 'library';
 const NO_CONNECTION = 'No hay conexión y todavía no hay una copia de tu ludoteca en el celu.';
@@ -51,15 +57,19 @@ let generation = 0;
 
 function setState(patch: Partial<LibraryState>) {
   state = { ...state, ...patch };
-  if ('items' in patch && patch.items) void writeCache(CACHE_KEY, patch.items);
   listeners.forEach((l) => l());
 }
 
-/** Aplica sobre la lista del backend los cambios de la ludoteca que todavía no se mandaron. */
-function withPendingChanges(items: ApiLibraryItem[]): ApiLibraryItem[] {
+/**
+ * Ludoteca según el backend (o lo último guardado), sin los cambios pendientes.
+ * Lo que se muestra es esto más la cola: si un cambio se descarta o falla, se deja de ver.
+ */
+let base: ApiLibraryItem[] | null = null;
+
+/** Aplica cambios de la ludoteca sobre una lista. */
+function applyOps(items: ApiLibraryItem[], ops: OutboxOp[]): ApiLibraryItem[] {
   let result = items;
-  for (const { op, status } of getOutboxItems()) {
-    if (status !== 'pending') continue;
+  for (const op of ops) {
     if (op.kind === 'library.update') {
       result = result.map((i) => (i.gameId === op.gameId ? { ...i, status: op.status } : i));
     } else if (op.kind === 'library.remove') {
@@ -69,28 +79,51 @@ function withPendingChanges(items: ApiLibraryItem[]): ApiLibraryItem[] {
   return result;
 }
 
+function pendingOps(): OutboxOp[] {
+  return getOutboxItems()
+    .filter((i) => i.status === 'pending')
+    .map((i) => i.op);
+}
+
+function setBase(next: ApiLibraryItem[] | null, patch: Partial<LibraryState> = {}) {
+  base = next;
+  if (next) void writeCache(CACHE_KEY, next);
+  setState({ ...patch, items: next ? applyOps(next, pendingOps()) : null });
+}
+
+// Cuando cambia la cola (alta, descarte, fallo) se vuelve a armar lo que se ve.
+subscribeOutbox(() => {
+  if (base) setState({ items: applyOps(base, pendingOps()) });
+});
+// Lo que se mandó desde la cola pasa a ser parte de la ludoteca "real".
+onOutboxSynced((ops) => {
+  if (base) setBase(applyOps(base, ops));
+});
+
 export function loadLibrary(): Promise<void> {
   if (inFlight) return inFlight;
   const gen = generation;
   setState({ loading: true });
-  if (!state.items) {
+  // Recién abierta la app: carga la cola para mostrar los cambios pendientes.
+  void ensureOutboxLoaded();
+  if (!base) {
     void readCache<ApiLibraryItem[]>(CACHE_KEY).then((cached) => {
       // Lo guardado solo se usa mientras no llegue la respuesta del backend.
-      if (!cached || gen !== generation || state.items) return;
+      if (!cached || gen !== generation || base) return;
       // Si el backend ya falló por falta de red, lo guardado reemplaza al error.
       const offline = state.error === NO_CONNECTION;
-      setState({ items: withPendingChanges(cached), ...(offline ? { error: null, offline: true } : {}) });
+      setBase(cached, offline ? { error: null, offline: true } : {});
     });
   }
   const request: Promise<void> = api.library
     .list()
     .then((res) => {
-      if (gen === generation) setState({ items: withPendingChanges(res.items), error: null, offline: false });
+      if (gen === generation) setBase(res.items, { error: null, offline: false });
     })
     .catch((e: unknown) => {
       if (gen !== generation) return;
       if (isNetworkError(e)) {
-        setState(state.items ? { offline: true, error: null } : { error: NO_CONNECTION });
+        setState(base ? { offline: true, error: null } : { error: NO_CONNECTION });
       } else setState({ error: e instanceof Error ? e.message : 'No se pudo cargar.' });
     })
     .finally(() => {
@@ -101,30 +134,31 @@ export function loadLibrary(): Promise<void> {
   return request;
 }
 
-/** Aplica un cambio local (ya enviado o en la cola de pendientes). */
+/** Aplica un cambio que el backend ya confirmó (los pendientes se ven solos desde la cola). */
 export function patchLibraryItem(gameId: string, patch: Partial<ApiLibraryItem>) {
-  if (!state.items) return;
-  setState({ items: state.items.map((i) => (i.gameId === gameId ? { ...i, ...patch } : i)) });
+  if (!base) return;
+  setBase(base.map((i) => (i.gameId === gameId ? { ...i, ...patch } : i)));
 }
 
 export function removeLibraryItem(gameId: string) {
-  if (!state.items) return;
-  setState({ items: state.items.filter((i) => i.gameId !== gameId) });
+  if (!base) return;
+  setBase(base.filter((i) => i.gameId !== gameId));
 }
 
 export function addLibraryItem(item: ApiLibraryItem) {
   // Si la ludoteca no se pudo cargar, no se arma una lista parcial: se recarga.
-  if (!state.items) {
+  if (!base) {
     void loadLibrary();
     return;
   }
-  setState({ items: [item, ...state.items.filter((i) => i.gameId !== item.gameId)] });
+  setBase([item, ...base.filter((i) => i.gameId !== item.gameId)]);
 }
 
 /** Al cerrar sesión: que la próxima cuenta no vea la ludoteca anterior. */
 export function clearLibrary() {
   generation += 1;
   inFlight = null;
+  base = null;
   setState({ items: null, error: null, loading: false, offline: false });
 }
 
