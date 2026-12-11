@@ -118,7 +118,10 @@ const MARGIN = 24;
 const GAP = 14;
 const TILE_HEIGHT = (HEIGHT - 2 * MARGIN - GAP) / 2; // 284
 const CENTER_TILE = 290;
-const SIDE_TILE = (WIDTH - 2 * MARGIN - 2 * CENTER_TILE - 3 * GAP) / 2; // 265
+// Separación mayor entre costados y centro para que los costados terminen
+// justo donde empieza el recorte cuadrado (x = 285 y x = 915).
+const SIDE_GAP = 18;
+const SIDE_TILE = (WIDTH - 2 * MARGIN - 2 * CENTER_TILE - GAP - 2 * SIDE_GAP) / 2; // 261
 
 /**
  * Grilla de 4 columnas x 2 filas. Las dos columnas del centro forman un
@@ -130,9 +133,9 @@ const SIDE_TILE = (WIDTH - 2 * MARGIN - 2 * CENTER_TILE - 3 * GAP) / 2; // 265
 export function gridCells() {
   const x = [
     MARGIN,
-    MARGIN + SIDE_TILE + GAP,
-    MARGIN + SIDE_TILE + CENTER_TILE + 2 * GAP,
-    MARGIN + SIDE_TILE + 2 * CENTER_TILE + 3 * GAP,
+    MARGIN + SIDE_TILE + SIDE_GAP,
+    MARGIN + SIDE_TILE + SIDE_GAP + CENTER_TILE + GAP,
+    MARGIN + SIDE_TILE + 2 * SIDE_GAP + 2 * CENTER_TILE + GAP,
   ];
   const y = [MARGIN, MARGIN + TILE_HEIGHT + GAP];
   const cell = (col, row) => ({
@@ -187,7 +190,11 @@ function brandTile(cell) {
 export function buildImageTree({ itemsCount, covers }) {
   const cells = gridCells();
   const count = typeof itemsCount === 'number' ? itemsCount : covers.length;
-  const hidden = Math.max(0, count - covers.length);
+  // El "+N" tapa la última portada del centro, que también se ve en el
+  // preview compacto. N cuenta todo lo que no se ve en ese cuadrado (incluida
+  // la portada tapada), así "3 portadas + N" siempre suma el total.
+  const moreIndex = Math.min(covers.length, 4) - 1;
+  const hidden = count > moreIndex + 1 ? count - moreIndex : 0;
 
   const children = covers.map((src, index) => {
     const cell = cells[index];
@@ -201,7 +208,7 @@ export function buildImageTree({ itemsCount, covers }) {
       },
     };
     const overlay =
-      index === covers.length - 1 && hidden > 0
+      index === moreIndex && hidden > 0
         ? el(
             {
               position: 'absolute',
