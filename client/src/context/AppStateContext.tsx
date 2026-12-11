@@ -137,7 +137,10 @@ interface AppStateContextValue {
   groups: EnrichedGroup[];
   activeGroupId: string | null;
   activeGroup: EnrichedGroup | null;
-  activeGroupStats: ApiGroupStats | null;
+  /** Estadísticas del último grupo pedido con ensureGroupStatsLoaded. */
+  groupStats: ApiGroupStats | null;
+  /** Grupo al que corresponden groupStats / isGroupStatsLoading / groupStatsError. */
+  groupStatsGroupId: string | null;
   setActiveGroupId: (groupId: string) => void;
   allGames: Game[];
   library: LibraryGameItem[];
@@ -257,6 +260,8 @@ interface AppStateContextValue {
     sessionId?: string;
     sessionTitle?: string;
     groupId?: string | null;
+    /** Grupo preseleccionado (editable) en lugar del grupo activo. */
+    defaultGroupId?: string;
     playerIds?: string[];
     editLog?: PlayLog;
   }) => void;
@@ -266,6 +271,7 @@ interface AppStateContextValue {
     sessionId?: string;
     sessionTitle?: string;
     groupId?: string | null;
+    defaultGroupId?: string;
     playerIds?: string[];
     editLog?: PlayLog;
   };
@@ -412,8 +418,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       return null;
     }
   });
-  const [activeGroupStats, setActiveGroupStats] =
-    useState<ApiGroupStats | null>(null);
+  const [groupStats, setGroupStats] = useState<ApiGroupStats | null>(null);
+  const [groupStatsGroupId, setGroupStatsGroupId] = useState<string | null>(
+    null,
+  );
   const [library, setLibrary] = useState<LibraryGameItem[]>([]);
   const [libraryCount, setLibraryCount] = useState(0);
   const [sessions, setSessions] = useState<GameSession[]>([]);
@@ -424,6 +432,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     sessionId?: string;
     sessionTitle?: string;
     groupId?: string | null;
+    defaultGroupId?: string;
     playerIds?: string[];
     editLog?: PlayLog;
   }>({ open: false });
@@ -434,7 +443,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   libraryRef.current = library;
 
   const authEpochRef = useRef(0);
-  const activeGroupIdRef = useRef<string | null>(null);
+  // Grupo cuyas estadísticas se exponen (lo fija ensureGroupStatsLoaded).
+  const statsGroupIdRef = useRef<string | null>(null);
   const appliedBootstrapVersionRef = useRef(0);
   const libraryLoadedRef = useRef(false);
   const librarySeqRef = useRef(0);
@@ -526,20 +536,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     return groups.find((g) => g.id === activeGroupId) ?? groups[0]!;
   }, [groups, activeGroupId]);
 
-  activeGroupIdRef.current = activeGroup?.id ?? null;
-
-  // Keep activeGroupStats synced with cache if already fetched for that group
-  useEffect(() => {
-    const gid = activeGroup?.id ?? null;
-    setGroupStatsError(null);
-    if (!gid) {
-      setActiveGroupStats(null);
-      setIsGroupStatsLoading(false);
-      return;
-    }
-    setActiveGroupStats(statsCacheByGroupRef.current.get(gid) ?? null);
-    setIsGroupStatsLoading(statsInFlightByGroupRef.current.has(gid));
-  }, [activeGroup?.id]);
 
   const ensureLibraryLoaded = useCallback(
     async (force = false): Promise<void> => {
@@ -647,27 +643,35 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const ensureGroupStatsLoaded = useCallback(
     async (groupId: string | null, force = false): Promise<void> => {
       if (!isRegisteredReady || !groupId) {
-        setActiveGroupStats(null);
+        statsGroupIdRef.current = null;
+        setGroupStatsGroupId(null);
+        setGroupStats(null);
         setGroupStatsError(null);
         setIsGroupStatsLoading(false);
         return;
       }
 
+      // El último grupo pedido pasa a ser el que se expone; al cambiar de foco
+      // se muestra lo cacheado (o nada) mientras carga.
+      if (statsGroupIdRef.current !== groupId) {
+        statsGroupIdRef.current = groupId;
+        setGroupStatsGroupId(groupId);
+        setGroupStats(statsCacheByGroupRef.current.get(groupId) ?? null);
+        setGroupStatsError(null);
+        setIsGroupStatsLoading(statsInFlightByGroupRef.current.has(groupId));
+      }
+
       if (!force && statsCacheByGroupRef.current.has(groupId)) {
-        if (activeGroupIdRef.current === groupId) {
-          setActiveGroupStats(statsCacheByGroupRef.current.get(groupId)!);
-          setGroupStatsError(null);
-          setIsGroupStatsLoading(false);
-        }
+        setGroupStats(statsCacheByGroupRef.current.get(groupId)!);
+        setGroupStatsError(null);
+        setIsGroupStatsLoading(false);
         return;
       }
 
       const existingTask = statsInFlightByGroupRef.current.get(groupId);
       if (!force && existingTask) {
-        if (activeGroupIdRef.current === groupId) {
-          setIsGroupStatsLoading(true);
-          setGroupStatsError(null);
-        }
+        setIsGroupStatsLoading(true);
+        setGroupStatsError(null);
         return existingTask;
       }
 
@@ -676,7 +680,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       statsSeqByGroupRef.current.set(groupId, seq);
 
       const task = (async () => {
-        if (activeGroupIdRef.current === groupId) {
+        if (statsGroupIdRef.current === groupId) {
           setIsGroupStatsLoading(true);
           setGroupStatsError(null);
         }
@@ -689,8 +693,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
             return;
           }
           statsCacheByGroupRef.current.set(groupId, stats);
-          if (activeGroupIdRef.current === groupId) {
-            setActiveGroupStats(stats);
+          if (statsGroupIdRef.current === groupId) {
+            setGroupStats(stats);
             setGroupStatsError(null);
           }
         } catch (err) {
@@ -700,8 +704,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           ) {
             return;
           }
-          if (activeGroupIdRef.current === groupId) {
-            setActiveGroupStats(null);
+          if (statsGroupIdRef.current === groupId) {
+            setGroupStats(null);
             setGroupStatsError(
               err instanceof ApiError
                 ? err.message
@@ -714,7 +718,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
             statsSeqByGroupRef.current.get(groupId) === seq
           ) {
             statsInFlightByGroupRef.current.delete(groupId);
-            if (activeGroupIdRef.current === groupId) {
+            if (statsGroupIdRef.current === groupId) {
               setIsGroupStatsLoading(false);
             }
           }
@@ -734,7 +738,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setLibraryCount(0);
       commitSessions(() => []);
       setPlayLogs([]);
-      setActiveGroupStats(null);
+      setGroupStats(null);
+      statsGroupIdRef.current = null;
+      setGroupStatsGroupId(null);
+      statsInFlightByGroupRef.current.clear();
       libraryLoadedRef.current = false;
       setIsLibraryLoaded(false);
       playLogsLoadedRef.current = false;
@@ -758,7 +765,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         commitLibrary(() => []);
         setLibraryCount(0);
         setPlayLogs([]);
-        setActiveGroupStats(null);
+        setGroupStats(null);
+        statsGroupIdRef.current = null;
+        setGroupStatsGroupId(null);
         commitSessions((prev) =>
           mergeSessionListPreservingDetails(prev, mappedList, countsMap),
         );
@@ -814,6 +823,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       playLogsInFlightRef.current = null;
       statsCacheByGroupRef.current.clear();
       statsInFlightByGroupRef.current.clear();
+      statsGroupIdRef.current = null;
+      setGroupStatsGroupId(null);
       setIsLibraryLoading(false);
       setIsPlayLogsLoading(false);
       setIsGroupStatsLoading(false);
@@ -825,7 +836,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setLibraryCount(0);
       commitSessions(() => []);
       setPlayLogs([]);
-      setActiveGroupStats(null);
+      setGroupStats(null);
     }
   }, [authLoading, authIdentityKey, commitLibrary, commitSessions]);
 
@@ -1862,7 +1873,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           ),
         );
         statsCacheByGroupRef.current.delete(resolvedGroupId);
-        if (activeGroupIdRef.current === resolvedGroupId) {
+        if (statsGroupIdRef.current === resolvedGroupId) {
           void ensureGroupStatsLoaded(resolvedGroupId, true);
         }
       }
@@ -1893,7 +1904,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
       if (mapped.groupId) {
         statsCacheByGroupRef.current.delete(mapped.groupId);
-        if (activeGroupIdRef.current === mapped.groupId) {
+        if (statsGroupIdRef.current === mapped.groupId) {
           void ensureGroupStatsLoaded(mapped.groupId, true);
         }
       }
@@ -1935,7 +1946,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           ),
         );
         statsCacheByGroupRef.current.delete(gid);
-        if (activeGroupIdRef.current === gid) {
+        if (statsGroupIdRef.current === gid) {
           void ensureGroupStatsLoaded(gid, true);
         }
       }
@@ -1976,7 +1987,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         groups,
         activeGroupId: activeGroup?.id ?? null,
         activeGroup,
-        activeGroupStats,
+        groupStats,
+        groupStatsGroupId,
         setActiveGroupId,
         allGames,
         library,
