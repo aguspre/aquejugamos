@@ -145,6 +145,14 @@ npx eas-cli@latest submit --platform android   # sube el último AAB a Google Pl
 
 La primera vez, EAS ofrece generar y guardar el keystore de firma: aceptá y **no lo pierdas**, porque Play Store exige la misma firma en cada versión. Los números de versión de Android los incrementa EAS solo (`autoIncrement`).
 
+### Builds desde GitHub
+
+`.github/workflows/eas-build.yml` dispara un build de Android en EAS (perfil `preview`) cuando se abre, se reabre o se marca como lista una PR hacia `main` que toca `mobile/`, `packages/shared/` o el lockfile. Para pedir otro build después de nuevos commits, poné la etiqueta `eas-build` en la PR (sacala y volvé a ponerla para el siguiente). También se puede correr a mano desde la pestaña **Actions** → *EAS build (Android)* → *Run workflow*, eligiendo rama y perfil. El workflow comenta en la PR el link al build en expo.dev.
+
+No corre en cada commit para no gastar el cupo mensual del plan gratis de EAS. Para sumar otras ramas destino, agregalas en `branches` del workflow.
+
+Necesita una sola vez el secret `EXPO_TOKEN` en GitHub (*Settings → Secrets and variables → Actions*), con un token personal creado en expo.dev (*Account settings → Access tokens*). Las PRs desde forks no corren porque no tienen acceso al secret.
+
 ### Compilar en tu máquina (sin EAS)
 
 Con Android Studio, el SDK y JDK 17 instalados:
