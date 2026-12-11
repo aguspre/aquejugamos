@@ -1,10 +1,12 @@
 import {
   fetchShareData,
   isShareKind,
-  isValidShareToken,
   resolveApiBase,
   setShareHeaders,
 } from './_share.js';
+
+// Tamaño del collage cuadrado que genera og-image.js.
+const OG_IMAGE_SIZE = 800;
 
 const SITE_NAME = '¿A qué jugamos?';
 const DEFAULT_TITLE = '¿A qué jugamos? — Ludoteca Colaborativa';
@@ -182,7 +184,15 @@ export function buildPreviewMetadata(preview, timeZone = DEFAULT_TIMEZONE) {
   };
 }
 
-export function renderOgHtml({ title, description, url, imageUrl }) {
+export function renderOgHtml({
+  title,
+  description,
+  url,
+  imageUrl,
+  imageWidth = 1200,
+  imageHeight = 630,
+  twitterCard = 'summary_large_image',
+}) {
   const safeTitle = escapeHtml(title);
   const safeDescription = escapeHtml(description);
   const safeUrl = escapeHtml(url);
@@ -208,12 +218,12 @@ export function renderOgHtml({ title, description, url, imageUrl }) {
     <meta property="og:description" content="${safeDescription}" />
     <meta property="og:image" content="${safeImageUrl}" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
+    <meta property="og:image:width" content="${Number(imageWidth)}" />
+    <meta property="og:image:height" content="${Number(imageHeight)}" />
     <meta property="og:image:alt" content="${safeTitle}" />
 
     <!-- Twitter / X -->
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:card" content="${escapeHtml(twitterCard)}" />
     <meta name="twitter:title" content="${safeTitle}" />
     <meta name="twitter:description" content="${safeDescription}" />
     <meta name="twitter:image" content="${safeImageUrl}" />
@@ -325,26 +335,34 @@ export default async function handler(req, res) {
   const origin = resolveOrigin(req);
   const canonicalUrl = resolveCanonicalUrl(origin, params);
   const isShareLink = isShareKind(params.kind);
-  const imageUrl =
-    isShareLink && isValidShareToken(params.shareToken)
-      ? `${origin}/api/og-image?kind=${params.kind}&shareToken=${encodeURIComponent(params.shareToken)}`
-      : `${origin}/og-image.jpg`;
   const timeZone = process.env.OG_TIMEZONE || DEFAULT_TIMEZONE;
 
   const apiBase = resolveApiBase();
 
   let preview;
+  let image = { imageUrl: `${origin}/og-image.jpg` };
   if (isShareLink) {
     const share = await fetchShareData(apiBase, params.kind, params.shareToken);
     preview = share && { kind: share.kind, ownerName: share.ownerName, itemsCount: share.itemsCount };
+    if (share?.covers.length) {
+      // Collage cuadrado: WhatsApp y Facebook muestran el preview compacto,
+      // que recorta un cuadrado. "v" cambia la URL para no reusar la versión
+      // apaisada que los crawlers ya tengan cacheada.
+      image = {
+        imageUrl: `${origin}/api/og-image?kind=${params.kind}&shareToken=${encodeURIComponent(params.shareToken)}&v=2`,
+        imageWidth: OG_IMAGE_SIZE,
+        imageHeight: OG_IMAGE_SIZE,
+        twitterCard: 'summary',
+      };
+    }
   } else {
     preview = await fetchInvitePreview(apiBase, params);
   }
   const metadata = buildPreviewMetadata(preview, timeZone);
   const html = renderOgHtml({
     ...metadata,
+    ...image,
     url: canonicalUrl,
-    imageUrl,
   });
 
   res.statusCode = 200;
