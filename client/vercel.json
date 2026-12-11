@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/og-image.js": {
+      "includeFiles": "api/_fonts/**"
+    }
+  },
   "headers": [
     {
       "source": "/og-image.jpg",
@@ -97,6 +102,28 @@
         }
       ],
       "destination": "/api/og-preview?kind=group&inviteCode=:groupInvite"
+    },
+    {
+      "source": "/venta/:shareToken",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|telegrambot|discordbot|slackbot|linkedinbot|skypeuripreview|applebot|embedly|viber|vkshare|pinterest|googlebot|bingbot|opengraph|linkpreview).*"
+        }
+      ],
+      "destination": "/api/og-preview?kind=sale&shareToken=:shareToken"
+    },
+    {
+      "source": "/wishlist/:shareToken",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|telegrambot|discordbot|slackbot|linkedinbot|skypeuripreview|applebot|embedly|viber|vkshare|pinterest|googlebot|bingbot|opengraph|linkpreview).*"
+        }
+      ],
+      "destination": "/api/og-preview?kind=wishlist&shareToken=:shareToken"
     },
     {
       "source": "/((?!api/|assets/|images/|.*\\.[a-zA-Z0-9]+$).*)",

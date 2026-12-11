@@ -1,3 +1,11 @@
+import {
+  fetchShareData,
+  isShareKind,
+  isValidShareToken,
+  resolveApiBase,
+  setShareHeaders,
+} from './_share.js';
+
 const SITE_NAME = '¿A qué jugamos?';
 const DEFAULT_TITLE = '¿A qué jugamos? — Ludoteca Colaborativa';
 const DEFAULT_DESCRIPTION =
@@ -139,6 +147,35 @@ export function buildPreviewMetadata(preview, timeZone = DEFAULT_TIMEZONE) {
     };
   }
 
+  if (
+    (preview.kind === 'wishlist' || preview.kind === 'sale') &&
+    typeof preview.ownerName === 'string' &&
+    preview.ownerName.trim()
+  ) {
+    const ownerName = truncateText(preview.ownerName, 60);
+    const isSale = preview.kind === 'sale';
+    const title = isSale
+      ? `Mirá los juegos en venta de ${ownerName}`
+      : `Mirá los juegos que quiere ${ownerName}`;
+
+    const count = typeof preview.itemsCount === 'number' ? preview.itemsCount : null;
+    let description;
+    if (!count) {
+      description = isSale
+        ? `El catálogo de venta de ${ownerName} en ${SITE_NAME}`
+        : `La wishlist de ${ownerName} en ${SITE_NAME}`;
+    } else {
+      const noun = count === 1 ? 'juego' : 'juegos';
+      const where = isSale ? 'en venta' : 'en su wishlist';
+      description = `${count} ${noun} ${where} · ${SITE_NAME}`;
+    }
+
+    return {
+      title: truncateText(title, 110),
+      description: truncateText(description, 220),
+    };
+  }
+
   return {
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
@@ -199,6 +236,7 @@ function getQueryParams(req) {
       invite: firstValue(req.query.invite)?.trim() || '',
       inviteCode: firstValue(req.query.inviteCode)?.trim() || '',
       seriesToken: firstValue(req.query.seriesToken)?.trim() || '',
+      shareToken: firstValue(req.query.shareToken)?.trim() || '',
     };
   }
 
@@ -209,6 +247,7 @@ function getQueryParams(req) {
     invite: parsed.searchParams.get('invite')?.trim() || '',
     inviteCode: parsed.searchParams.get('inviteCode')?.trim() || '',
     seriesToken: parsed.searchParams.get('seriesToken')?.trim() || '',
+    shareToken: parsed.searchParams.get('shareToken')?.trim() || '',
   };
 }
 
@@ -224,7 +263,16 @@ function resolveOrigin(req) {
   return `${proto}://${host}`;
 }
 
-function resolveCanonicalUrl(origin, { kind, sessionId, invite, inviteCode, seriesToken }) {
+function resolveCanonicalUrl(
+  origin,
+  { kind, sessionId, invite, inviteCode, seriesToken, shareToken },
+) {
+  if (kind === 'sale' && shareToken) {
+    return `${origin}/venta/${encodeURIComponent(shareToken)}`;
+  }
+  if (kind === 'wishlist' && shareToken) {
+    return `${origin}/wishlist/${encodeURIComponent(shareToken)}`;
+  }
   if (kind === 'series' && seriesToken) {
     return `${origin}/s/${encodeURIComponent(seriesToken)}`;
   }
@@ -276,17 +324,22 @@ export default async function handler(req, res) {
   const params = getQueryParams(req);
   const origin = resolveOrigin(req);
   const canonicalUrl = resolveCanonicalUrl(origin, params);
-  const imageUrl = `${origin}/og-image.jpg`;
+  const isShareLink = isShareKind(params.kind);
+  const imageUrl =
+    isShareLink && isValidShareToken(params.shareToken)
+      ? `${origin}/api/og-image?kind=${params.kind}&shareToken=${encodeURIComponent(params.shareToken)}`
+      : `${origin}/og-image.jpg`;
   const timeZone = process.env.OG_TIMEZONE || DEFAULT_TIMEZONE;
 
-  const apiBase = (
-    process.env.API_BASE_URL ||
-    process.env.VITE_API_BASE_URL ||
-    process.env.VITE_API_URL ||
-    ''
-  ).replace(/\/+$/, '');
+  const apiBase = resolveApiBase();
 
-  const preview = await fetchInvitePreview(apiBase, params);
+  let preview;
+  if (isShareLink) {
+    const share = await fetchShareData(apiBase, params.kind, params.shareToken);
+    preview = share && { kind: share.kind, ownerName: share.ownerName, itemsCount: share.itemsCount };
+  } else {
+    preview = await fetchInvitePreview(apiBase, params);
+  }
   const metadata = buildPreviewMetadata(preview, timeZone);
   const html = renderOgHtml({
     ...metadata,
@@ -296,10 +349,14 @@ export default async function handler(req, res) {
 
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader(
-    'Cache-Control',
-    'public, max-age=30, s-maxage=60, stale-while-revalidate=300',
-  );
+  if (isShareLink) {
+    setShareHeaders(res);
+  } else {
+    res.setHeader(
+      'Cache-Control',
+      'public, max-age=30, s-maxage=60, stale-while-revalidate=300',
+    );
+  }
 
   if (req.method === 'HEAD') {
     res.end();
