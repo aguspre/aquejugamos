@@ -1,3 +1,4 @@
+import { libraryStatusSchema } from '../library/library.schemas.js';
 import { UserGameStatus } from '@prisma/client';
 import { z } from 'zod';
 
@@ -49,7 +50,7 @@ export const bggImportParamsSchema = z.object({
 });
 
 export const bggImportBodySchema = z.object({
-  status: z.nativeEnum(UserGameStatus).optional().default(UserGameStatus.owned),
+  status: libraryStatusSchema.optional().default(UserGameStatus.owned),
   personalRating: z.number().min(1).max(10).nullable().optional(),
   notes: z.string().trim().max(2000).nullable().optional(),
 });

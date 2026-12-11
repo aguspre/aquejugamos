@@ -11,7 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Game, UserGameStatus, UserSummary } from '../../types/domain';
 import { LanguageBadge } from '../ui/LanguageBadge';
 import { GAME_LANGUAGES, GAME_LANGUAGE_META, type GameLanguage } from '../../utils/gameLanguage';
@@ -34,12 +34,15 @@ interface GameDetailDrawerProps {
   isProposed?: boolean;
   proposeDisabled?: boolean;
   proposeLabel?: string;
+  /** Bloque extra de la ludoteca (ej. catálogo de venta). */
+  saleSlot?: ReactNode;
 }
 
+// La wishlist es una sección aparte de la ludoteca (Ludoteca → Wishlist).
 const STATUS_OPTIONS: { id: UserGameStatus; label: string }[] = [
   { id: 'owned', label: 'Lo tengo' },
   { id: 'want_to_play', label: 'Quiero jugar' },
-  { id: 'wishlist', label: 'Wishlist' },
+  { id: 'previously_owned', label: 'Lo tuve' },
 ];
 
 export function GameDetailDrawer({
@@ -57,6 +60,7 @@ export function GameDetailDrawer({
   isProposed,
   proposeDisabled,
   proposeLabel,
+  saleSlot,
 }: GameDetailDrawerProps) {
   const [draftNotes, setDraftNotes] = useState(notes ?? '');
   const [notesSaved, setNotesSaved] = useState(false);
@@ -184,6 +188,8 @@ export function GameDetailDrawer({
               </div>
             </div>
           )}
+
+          {saleSlot}
 
           {status && onUpdateLanguage && (
             <div className="space-y-2">
