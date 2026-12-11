@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { authenticate, requireRegisteredUser } from '../../middleware/auth.js';
+import { notifyPlayLogCreated } from '../push/push.notifications.js';
 import {
   createPlayLogSchema,
   groupStatsParamsSchema,
@@ -28,6 +29,7 @@ export async function playLogRoutes(app: FastifyInstance): Promise<void> {
   app.post('/', async (request, reply) => {
     const input = createPlayLogSchema.parse(request.body);
     const playLog = await createPlayLog(request.user.sub, input);
+    await notifyPlayLogCreated(playLog.id, request.user.sub);
     return reply.status(201).send({ playLog });
   });
 

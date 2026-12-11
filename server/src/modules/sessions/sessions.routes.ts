@@ -1,6 +1,10 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { authenticate, requireRegisteredUser } from '../../middleware/auth.js';
 import {
+  notifySessionCreated,
+  notifySessionStatusChanged,
+} from '../push/push.notifications.js';
+import {
   castVoteSchema,
   createProposalSchema,
   createSessionSchema,
@@ -34,7 +38,7 @@ import {
   updateProposalStatus,
   updateSession,
   updateSessionSeries,
-  updateSessionStatus,
+  updateSessionStatusWithChange,
   type SessionAccessScope,
 } from './sessions.service.js';
 
@@ -63,6 +67,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
   app.post('/', { preHandler: [requireRegisteredUser] }, async (request, reply) => {
     const input = createSessionSchema.parse(request.body);
     const session = await createSession(request.user.sub, input);
+    await notifySessionCreated(session.id, request.user.sub);
     return reply.status(201).send({ session });
   });
 
@@ -157,7 +162,14 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     async (request) => {
       const { sessionId } = sessionIdParamsSchema.parse(request.params);
       const { status } = updateSessionStatusSchema.parse(request.body);
-      const sessionPatch = await updateSessionStatus(request.user.sub, sessionId, status);
+      const { sessionPatch, changed } = await updateSessionStatusWithChange(
+        request.user.sub,
+        sessionId,
+        status,
+      );
+      if (changed) {
+        await notifySessionStatusChanged(sessionId, request.user.sub, status);
+      }
       return { sessionPatch };
     },
   );

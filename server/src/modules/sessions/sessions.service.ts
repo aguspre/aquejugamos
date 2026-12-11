@@ -1532,7 +1532,17 @@ export async function updateSessionStatus(
   sessionId: string,
   status: SessionStatus,
 ): Promise<SessionStatusPatch> {
-  await prisma.$transaction(
+  const { sessionPatch } = await updateSessionStatusWithChange(userId, sessionId, status);
+  return sessionPatch;
+}
+
+/** Igual que updateSessionStatus, pero informa si el estado cambió de verdad. */
+export async function updateSessionStatusWithChange(
+  userId: string,
+  sessionId: string,
+  status: SessionStatus,
+): Promise<{ sessionPatch: SessionStatusPatch; changed: boolean }> {
+  const changed = await prisma.$transaction(
     async (tx) => {
       const lockedSession = await lockAndAssertSessionManager(
         tx,
@@ -1542,7 +1552,7 @@ export async function updateSessionStatus(
       );
 
       if (lockedSession.status === status) {
-        return;
+        return false;
       }
 
       if (lockedSession.status === SessionStatus.completed) {
@@ -1569,11 +1579,12 @@ export async function updateSessionStatus(
         where: { id: sessionId },
         data: { status },
       });
+      return true;
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
   );
 
-  return { id: sessionId, status };
+  return { sessionPatch: { id: sessionId, status }, changed };
 }
 
 export async function getSessionCombinedPool(
