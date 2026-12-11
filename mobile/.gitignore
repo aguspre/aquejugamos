@@ -46,3 +46,7 @@ example
 google-services.json
 GoogleService-Info.plist
 .env
+
+# Claves de cuenta de servicio (admin de Firebase): nunca al repo
+*firebase-adminsdk*.json
+serviceAccountKey*.json
