@@ -6,19 +6,14 @@ import {
   Link2Off,
   Loader2,
   RefreshCw,
-  Share2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { shareApi } from '../../api/endpoints';
+import { FacebookIcon, WhatsAppIcon } from '../ui/BrandIcons';
 import { useAuth } from '../../context/AuthContext';
 import type { ShareKind } from '../../types/domain';
 import { buildPublicShareUrl, type ShareLinkFormat } from '../../utils/sale';
-
-const LINK_FORMATS: { format: ShareLinkFormat; label: string; hint: string }[] = [
-  { format: 'compact', label: 'Compacto', hint: 'WhatsApp, comentarios, miniatura' },
-  { format: 'full', label: 'Completo', hint: 'Publicaciones, redes, etc.' },
-];
 
 interface ShareLinkPanelProps {
   kind: ShareKind;
@@ -70,6 +65,10 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
   }, [kind, ready, reloadKey]);
 
   const urlFor = (format: ShareLinkFormat) => (token ? buildPublicShareUrl(kind, token, format) : null);
+  // Se muestra el link compacto; el de Facebook es el mismo con ?formato=completo.
+  const url = urlFor('compact');
+  // wa.me abre la app en el celu y WhatsApp Web en la compu.
+  const whatsappHref = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${url ?? ''}`)}`;
 
   const run = async (
     kind_: 'rotate' | 'disable',
@@ -117,22 +116,12 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
       if (copiedTimer.current) clearTimeout(copiedTimer.current);
       copiedTimer.current = setTimeout(() => setCopied(null), 2000);
     } catch {
-      setError('No se pudo copiar. Mantené presionado el link para copiarlo.');
+      setError(
+        format === 'full'
+          ? `No se pudo copiar. Copiá este link a mano: ${url}`
+          : 'No se pudo copiar. Mantené presionado el link para copiarlo.',
+      );
     }
-  };
-
-  const share = async (format: ShareLinkFormat) => {
-    const url = urlFor(format);
-    if (!url) return;
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ title, text: shareText, url });
-        return;
-      } catch (err) {
-        if ((err as DOMException)?.name === 'AbortError') return;
-      }
-    }
-    await copy(format);
   };
 
   return (
@@ -169,70 +158,72 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
             Reintentar
           </button>
         </div>
-      ) : token ? (
+      ) : url ? (
         <div className="space-y-2.5">
+          <div className="flex items-center gap-1 rounded-xl border border-border bg-canvas py-1 pl-3 pr-1">
+            <span className="min-w-0 flex-1 truncate text-xs font-semibold text-ink num-tabular" title={url}>
+              {url.replace(/^https?:\/\//, '')}
+            </span>
+            <button
+              type="button"
+              onClick={() => void copy('compact')}
+              aria-label="Copiar link"
+              title="Copiar link"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas-subtle hover:text-ink"
+            >
+              {copied === 'compact' ? (
+                <Check className="h-4 w-4 text-forest-600" aria-hidden="true" />
+              ) : (
+                <Copy className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+            <a
+              href={url}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Abrir el link público en otra pestaña"
+              title="Abrir"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas-subtle hover:text-ink"
+            >
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            </a>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest-600 px-3 text-sm font-bold text-white hover:bg-forest-700 transition"
+            >
+              <WhatsAppIcon className="h-4 w-4" />
+              Compartir por WhatsApp
+              <span className="sr-only"> (se abre en otra pestaña o en la app)</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => void copy('full')}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-bold text-ink hover:bg-canvas-subtle transition"
+            >
+              {copied === 'full' ? (
+                <Check className="h-4 w-4 text-forest-600" aria-hidden="true" />
+              ) : (
+                <FacebookIcon className="h-4 w-4" />
+              )}
+              {copied === 'full' ? '¡Copiado!' : 'Copiar para Facebook'}
+            </button>
+          </div>
           <p className="text-xs text-ink-muted">
-            Es el mismo link; solo cambia cómo se ve la vista previa al compartirlo.
+            {copied === 'full'
+              ? 'Pegalo en tu publicación de Facebook.'
+              : 'El de Facebook es el mismo link con una vista previa más grande, ideal para publicaciones y otras redes.'}
           </p>
           <span className="sr-only" aria-live="polite">
-            {copied ? `Link ${copied === 'full' ? 'completo' : 'compacto'} copiado` : ''}
+            {copied === 'full'
+              ? 'Link para Facebook copiado'
+              : copied === 'compact'
+                ? 'Link copiado'
+                : ''}
           </span>
-          {LINK_FORMATS.map(({ format, label, hint }) => {
-            const url = urlFor(format)!;
-            return (
-              <div
-                key={format}
-                role="group"
-                aria-labelledby={`share-${kind}-${format}-label`}
-                className="space-y-2 rounded-xl border border-border bg-canvas p-3"
-              >
-                <div className="flex items-center gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p id={`share-${kind}-${format}-label`} className="text-xs font-bold text-ink">
-                      {label}{' '}
-                      <span className="font-semibold text-ink-muted">({hint})</span>
-                    </p>
-                    <p className="truncate text-xs text-ink-subtle num-tabular" title={url}>
-                      {url.replace(/^https?:\/\//, '')}
-                    </p>
-                  </div>
-                  <a
-                    href={url}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`Abrir el link ${label.toLowerCase()} en otra pestaña`}
-                    className="-my-1 -mr-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas-subtle hover:text-ink"
-                  >
-                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                  </a>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void share(format)}
-                    aria-label={`Compartir link ${label.toLowerCase()}`}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest-600 px-3 text-sm font-bold text-white hover:bg-forest-700 transition"
-                  >
-                    <Share2 className="h-4 w-4" aria-hidden="true" />
-                    Compartir
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void copy(format)}
-                    aria-label={`Copiar link ${label.toLowerCase()}`}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-bold text-ink hover:bg-canvas-subtle transition"
-                  >
-                    {copied === format ? (
-                      <Check className="h-4 w-4 text-forest-600" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-4 w-4" aria-hidden="true" />
-                    )}
-                    {copied === format ? '¡Copiado!' : 'Copiar'}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
 
           {confirmRotate ? (
             <div className="rounded-xl border border-ochre-100 bg-ochre-50 p-3 space-y-2.5">
