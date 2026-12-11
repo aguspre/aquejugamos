@@ -1,6 +1,6 @@
 import type { VotingMode } from '@aquejugamos/shared/domain';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
@@ -27,6 +27,24 @@ function defaultDate(): Date {
   return d;
 }
 
+/** Corre la fecha `days` días, o null si queda antes de hoy o pasa el máximo permitido. */
+function withDays(d: Date, days: number): Date | null {
+  const next = new Date(d);
+  next.setDate(next.getDate() + days);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const limit = new Date(today);
+  limit.setDate(limit.getDate() + MAX_DAYS_AHEAD);
+  return next < today || next > limit ? null : next;
+}
+
+/** Corre la hora `minutes` minutos, o null si se pasaría al día anterior o siguiente. */
+function withMinutes(d: Date, minutes: number): Date | null {
+  const next = new Date(d);
+  next.setMinutes(next.getMinutes() + minutes);
+  return next.getDate() === d.getDate() ? next : null;
+}
+
 const DAY_FORMAT = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
 const TIME_FORMAT = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit' });
 
@@ -41,36 +59,23 @@ export default function NewSessionScreen() {
   const [votingMode, setVotingMode] = useState<VotingMode>('multi_vote');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Frena el doble toque en "Crear juntada" antes de que `saving` llegue a renderizarse.
+  const savingRef = useRef(false);
 
   useEffect(() => {
     if (!groupId && groups.length === 1) setGroupId(groups[0]!.id);
   }, [groups, groupId]);
 
-  const shiftDays = (days: number) =>
-    setDate((d) => {
-      const next = new Date(d);
-      next.setDate(next.getDate() + days);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const limit = new Date(today);
-      limit.setDate(limit.getDate() + MAX_DAYS_AHEAD);
-      return next < today || next > limit ? d : next;
-    });
-
-  const shiftMinutes = (minutes: number) =>
-    setDate((d) => {
-      const next = new Date(d);
-      next.setMinutes(next.getMinutes() + minutes);
-      // Solo cambia la hora: no se pasa al día anterior ni al siguiente.
-      return next.getDate() === d.getDate() ? next : d;
-    });
+  const shiftDays = (days: number) => setDate((d) => withDays(d, days) ?? d);
+  const shiftMinutes = (minutes: number) => setDate((d) => withMinutes(d, minutes) ?? d);
 
   const submit = async () => {
-    if (saving) return;
+    if (savingRef.current) return;
     if (!groupId) return setError('Elegí el grupo.');
     if (title.trim().length < 2) return setError('El título tiene que tener al menos 2 letras.');
     if (date.getTime() < Date.now()) return setError('La fecha ya pasó.');
     const option = VOTING_OPTIONS.find((o) => o.value === votingMode)!;
+    savingRef.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -85,6 +90,7 @@ export default function NewSessionScreen() {
       router.replace({ pathname: '/juntada/[id]', params: { id: session.id } });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo crear la juntada.');
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -98,12 +104,14 @@ export default function NewSessionScreen() {
   }
 
   const inputStyle = [styles.input, { borderColor: c.border, color: c.text, backgroundColor: c.surface }];
-  const stepper = (label: string, onPress: () => void, text: string) => (
+  const stepper = (label: string, onPress: () => void, text: string, disabled: boolean) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={[styles.stepper, { borderColor: c.border }]}
+      style={[styles.stepper, { borderColor: c.border, opacity: disabled ? 0.35 : 1 }]}
     >
       <Text style={{ color: c.text, fontSize: 18 }}>{text}</Text>
     </Pressable>
@@ -145,14 +153,14 @@ export default function NewSessionScreen() {
       <Card>
         <Text style={[styles.section, { color: c.text }]}>Cuándo</Text>
         <View style={styles.stepRow}>
-          {stepper('Día anterior', () => shiftDays(-1), '‹')}
+          {stepper('Día anterior', () => shiftDays(-1), '‹', !withDays(date, -1))}
           <Text style={[styles.stepValue, { color: c.text }]}>{DAY_FORMAT.format(date)}</Text>
-          {stepper('Día siguiente', () => shiftDays(1), '›')}
+          {stepper('Día siguiente', () => shiftDays(1), '›', !withDays(date, 1))}
         </View>
         <View style={styles.stepRow}>
-          {stepper('Media hora antes', () => shiftMinutes(-STEP_MINUTES), '−')}
+          {stepper('Media hora antes', () => shiftMinutes(-STEP_MINUTES), '−', !withMinutes(date, -STEP_MINUTES))}
           <Text style={[styles.stepValue, { color: c.text }]}>{TIME_FORMAT.format(date)} h</Text>
-          {stepper('Media hora después', () => shiftMinutes(STEP_MINUTES), '+')}
+          {stepper('Media hora después', () => shiftMinutes(STEP_MINUTES), '+', !withMinutes(date, STEP_MINUTES))}
         </View>
       </Card>
 

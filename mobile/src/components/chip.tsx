@@ -6,8 +6,11 @@ export function Chip({
   selected,
   disabled = false,
   onPress,
+  accessibilityLabel,
 }: {
   label: string;
+  /** Texto para lectores de pantalla cuando la etiqueta sola no alcanza (ej.: "Votar Catan"). */
+  accessibilityLabel?: string;
   selected: boolean;
   disabled?: boolean;
   onPress: () => void;
@@ -16,6 +19,7 @@ export function Chip({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}

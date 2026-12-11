@@ -59,5 +59,7 @@ export function useRemoteData<T>(load: () => Promise<T>, deps: unknown[] = []) {
   }, [run]);
 
   const refresh = useCallback(() => run('refresh'), [run]);
-  return { data, error, loading, refreshing, refresh };
+  /** Recarga sin mostrar el spinner de "tirar para actualizar" (por ejemplo, después de una acción). */
+  const reload = useCallback(() => run('silent'), [run]);
+  return { data, error, loading, refreshing, refresh, reload };
 }

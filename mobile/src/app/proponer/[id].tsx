@@ -1,7 +1,7 @@
 import type { ApiPoolGame } from '@aquejugamos/shared/api-types';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { GameThumb } from '@/components/game-thumb';
@@ -18,7 +18,8 @@ export default function ProposeScreen() {
   const [query, setQuery] = useState('');
   const [note, setNote] = useState('');
   const [proposing, setProposing] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  // Frena el doble toque antes de que el estado `proposing` llegue a renderizarse.
+  const proposingRef = useRef(false);
   const { data, error, loading, refreshing, refresh } = useRemoteData(
     async () => (await api.sessions.getPool(id, { onlyCompatible })).items,
     [id, onlyCompatible],
@@ -32,14 +33,15 @@ export default function ProposeScreen() {
   }, [data, query]);
 
   const propose = async (game: ApiPoolGame) => {
-    if (proposing) return;
+    if (proposingRef.current) return;
+    proposingRef.current = true;
     setProposing(game.id);
-    setActionError(null);
     try {
       await api.sessions.propose(id, game.id, note);
       router.back();
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : 'No se pudo proponer.');
+      Alert.alert('No se pudo proponer', e instanceof Error ? e.message : 'Probá de nuevo en un rato.');
+      proposingRef.current = false;
       setProposing(null);
     }
   };
@@ -84,12 +86,8 @@ export default function ProposeScreen() {
               selected={onlyCompatible}
               onPress={() => setOnlyCompatible((v) => !v)}
             />
+            {loading ? <ActivityIndicator color={c.brand} accessibilityLabel="Cargando juegos" /> : null}
           </View>
-          {actionError ? (
-            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: c.danger }}>
-              {actionError}
-            </Text>
-          ) : null}
         </View>
       }
       ListEmptyComponent={
@@ -145,7 +143,7 @@ const styles = StyleSheet.create({
   list: { padding: 16, gap: 12, flexGrow: 1 },
   header: { gap: 10 },
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   row: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   rowText: { flex: 1, gap: 2 },
   title: { fontSize: 15, fontWeight: '700' },

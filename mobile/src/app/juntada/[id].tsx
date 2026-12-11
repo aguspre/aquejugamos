@@ -1,7 +1,7 @@
 import type { ApiSessionDetail, ApiSessionProposal } from '@aquejugamos/shared/api-types';
 import type { RsvpStatus, SessionStatus } from '@aquejugamos/shared/domain';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
@@ -24,7 +24,8 @@ function isOpen(session: ApiSessionDetail): boolean {
   return session.status === 'planning' || session.status === 'voting';
 }
 
-function votingHint(session: ApiSessionDetail): string {
+function votingHint(session: ApiSessionDetail, hasLockedSingleVote: boolean): string {
+  if (hasLockedSingleVote) return 'Tu voto ya quedó en un juego elegido.';
   if (session.votingMode === 'ranked_top3') return 'Elegí tu top 3: tocá 1°, 2° o 3° en cada juego.';
   if (session.votingMode === 'single_choice') return 'Tenés un voto.';
   return `Te quedan ${session.votesRemaining} de ${session.maxVotesPerUser} votos.`;
@@ -34,24 +35,26 @@ export default function SessionDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const c = usePalette();
   const { profile } = useAuth();
-  const { data: session, error, loading, refreshing, refresh } = useRemoteData(
+  const { data: session, error, loading, refreshing, refresh, reload } = useRemoteData(
     async () => (await api.sessions.getDetail(id)).session,
     [id],
   );
   const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  // El estado tarda un render en llegar: el ref frena el doble toque en el mismo instante.
+  const busyRef = useRef(false);
 
-  /** Corre una acción y recarga el detalle; muestra el error del server si falla. */
+  /** Corre una acción y recarga el detalle; si el server la rechaza, muestra el motivo en un aviso. */
   const act = async (action: () => Promise<unknown>) => {
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
-    setActionError(null);
     try {
       await action();
-      await refresh();
+      await reload();
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : 'No se pudo completar la acción.');
+      Alert.alert('No se pudo', e instanceof Error ? e.message : 'No se pudo completar la acción.');
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -70,8 +73,19 @@ export default function SessionDetailScreen() {
 
   const me = session.participants.find((p) => p.user.id === profile?.id);
   const open = isOpen(session);
+  const closed = session.status === 'completed' || session.status === 'cancelled';
   const canManage = Boolean(session.canManageSession);
+  // Elegir o deshacer un juego vale mientras la juntada no esté cerrada (también confirmada).
+  const canAcceptOrRevert = canManage && !closed;
   const accepted = session.proposals.filter((p) => p.status === 'accepted');
+  // Mismas reglas que la web: votos y puestos ya usados en juegos elegidos no se pueden mover.
+  const lockedRanks = new Set<number>(
+    session.lockedRanks ??
+      accepted.filter((p) => p.userVoted && p.userRank != null).map((p) => p.userRank!),
+  );
+  const lockedVotesCount = session.lockedVotesCount ?? accepted.filter((p) => p.userVoted).length;
+  const hasLockedSingleVote = session.votingMode === 'single_choice' && lockedVotesCount > 0;
+  const reachedProposalLimit = session.proposalsRemaining === 0;
   const proposals = session.proposals
     .filter((p) => p.status !== 'accepted')
     .sort((a, b) => b.score - a.score || b.voteCount - a.voteCount);
@@ -83,12 +97,15 @@ export default function SessionDetailScreen() {
         : api.sessions.castVote(session.id, p.id, rank),
     );
 
-  const changeStatus = (status: SessionStatus, confirm?: { title: string; message: string }) => {
+  const changeStatus = (
+    status: SessionStatus,
+    confirm?: { title: string; message: string; destructive?: boolean },
+  ) => {
     const run = () => void act(() => api.sessions.updateStatus(session.id, status));
     if (!confirm) return run();
     Alert.alert(confirm.title, confirm.message, [
       { text: 'Volver', style: 'cancel' },
-      { text: 'Sí', style: 'destructive', onPress: run },
+      { text: 'Sí', style: confirm.destructive ? 'destructive' : 'default', onPress: run },
     ]);
   };
 
@@ -120,12 +137,6 @@ export default function SessionDetailScreen() {
         <Text style={{ color: c.muted }}>Organiza {session.host.displayName}</Text>
       </Card>
 
-      {actionError ? (
-        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: c.danger }}>
-          {actionError}
-        </Text>
-      ) : null}
-
       {session.status !== 'cancelled' && session.status !== 'completed' ? (
         <Card>
           <Text style={[styles.section, { color: c.text }]}>¿Vas?</Text>
@@ -152,7 +163,7 @@ export default function SessionDetailScreen() {
             <View key={p.id} style={styles.proposalRow}>
               <GameThumb uri={p.game.thumbnailUrl} name={p.game.name} size={40} />
               <Text style={[styles.gameName, { color: c.brand }]}>{p.game.name}</Text>
-              {canManage && open ? (
+              {canAcceptOrRevert ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`Volver a abrir ${p.game.name}`}
@@ -171,7 +182,7 @@ export default function SessionDetailScreen() {
       <Card>
         <View style={styles.sectionHeader}>
           <Text style={[styles.section, { color: c.text }]}>Propuestas</Text>
-          {open ? (
+          {open && !reachedProposalLimit ? (
             <Pressable
               accessibilityRole="button"
               hitSlop={8}
@@ -181,10 +192,18 @@ export default function SessionDetailScreen() {
             </Pressable>
           ) : null}
         </View>
-        {open && proposals.length > 0 ? <Text style={{ color: c.muted }}>{votingHint(session)}</Text> : null}
+        {open && reachedProposalLimit ? (
+          <Text style={{ color: c.muted }}>Ya usaste todas tus propuestas.</Text>
+        ) : null}
+        {open && proposals.length > 0 ? (
+          <Text style={{ color: c.muted }}>{votingHint(session, hasLockedSingleVote)}</Text>
+        ) : null}
         {proposals.length === 0 ? <Text style={{ color: c.muted }}>Todavía no hay propuestas.</Text> : null}
         {proposals.map((p) => {
           const mine = p.proposedBy.id === profile?.id;
+          const cannotAddVote =
+            (!p.userVoted && session.votingMode === 'multi_vote' && session.votesRemaining === 0) ||
+            hasLockedSingleVote;
           return (
             <View key={p.id} style={[styles.proposal, { borderColor: c.border }]}>
               <View style={styles.proposalRow}>
@@ -197,35 +216,46 @@ export default function SessionDetailScreen() {
                   {p.note ? <Text style={{ color: c.muted, fontSize: 13 }}>“{p.note}”</Text> : null}
                 </View>
               </View>
-              {open ? (
+              {open || canAcceptOrRevert ? (
                 <View style={styles.actions}>
-                  {session.votingMode === 'ranked_top3' ? (
-                    [1, 2, 3].map((rank) => (
-                      <Chip
-                        key={rank}
-                        label={`${rank}°`}
-                        selected={p.userRank === rank}
-                        disabled={busy}
-                        onPress={() => void toggleVote(p, rank)}
-                      />
-                    ))
-                  ) : (
+                  {open && session.votingMode === 'ranked_top3'
+                    ? [1, 2, 3].map((rank) => {
+                        const rankLocked = lockedRanks.has(rank);
+                        return (
+                          <Chip
+                            key={rank}
+                            label={`${rank}°`}
+                            accessibilityLabel={
+                              rankLocked
+                                ? `Puesto ${rank} para ${p.game.name}: ya lo usaste en un juego elegido`
+                                : `Puesto ${rank} para ${p.game.name}`
+                            }
+                            selected={p.userVoted && p.userRank === rank}
+                            disabled={busy || rankLocked}
+                            onPress={() => void toggleVote(p, rank)}
+                          />
+                        );
+                      })
+                    : null}
+                  {open && session.votingMode !== 'ranked_top3' ? (
                     <Chip
                       label={p.userVoted ? 'Votado ✓' : 'Votar'}
+                      accessibilityLabel={`${p.userVoted ? 'Quitar voto a' : 'Votar'} ${p.game.name}`}
                       selected={p.userVoted}
-                      disabled={busy}
+                      disabled={busy || cannotAddVote}
                       onPress={() => void toggleVote(p)}
                     />
-                  )}
-                  {canManage ? (
+                  ) : null}
+                  {canAcceptOrRevert ? (
                     <Chip
                       label="Elegir"
+                      accessibilityLabel={`Elegir ${p.game.name}`}
                       selected={false}
                       disabled={busy}
                       onPress={() => void act(() => api.sessions.updateProposalStatus(session.id, p.id, 'accepted'))}
                     />
                   ) : null}
-                  {mine || canManage ? (
+                  {open && (mine || canManage) ? (
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`Quitar propuesta ${p.game.name}`}
@@ -254,7 +284,7 @@ export default function SessionDetailScreen() {
         ))}
       </Card>
 
-      {canManage ? (
+      {canManage && session.status !== 'completed' ? (
         <Card>
           <Text style={[styles.section, { color: c.text }]}>Organizar</Text>
           <View style={styles.chips}>
@@ -285,6 +315,7 @@ export default function SessionDetailScreen() {
                     changeStatus('completed', {
                       title: 'Terminar juntada',
                       message: 'Una juntada terminada ya no se puede cambiar.',
+                      destructive: true,
                     })
                   }
                 />
@@ -293,7 +324,7 @@ export default function SessionDetailScreen() {
             {session.status === 'cancelled' ? (
               <Chip label="Reabrir" selected={false} disabled={busy} onPress={() => changeStatus('voting')} />
             ) : null}
-            {session.status !== 'cancelled' && session.status !== 'completed' ? (
+            {session.status !== 'cancelled' ? (
               <Chip
                 label="Cancelar juntada"
                 selected={false}
@@ -302,6 +333,7 @@ export default function SessionDetailScreen() {
                   changeStatus('cancelled', {
                     title: 'Cancelar juntada',
                     message: 'Se avisa a quienes iban a ir.',
+                    destructive: true,
                   })
                 }
               />
