@@ -758,7 +758,7 @@ export function LibraryPage() {
                       <button
                         type="button"
                         onClick={() => setSaleGameId(item.id)}
-                        className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-ochre-100 bg-ochre-50 px-3 text-xs font-bold text-ochre-700 hover:border-ochre-500/40 transition"
+                        className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-ochre-100 bg-ochre-50 px-3 text-xs font-bold text-ochre-700 hover:border-ochre-500/40 transition"
                         title="Editar publicación de venta"
                       >
                         <Tag className="h-3.5 w-3.5" aria-hidden="true" />

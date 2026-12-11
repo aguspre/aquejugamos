@@ -81,7 +81,8 @@ export async function listUserLibrary(userId: string, filters: ListLibraryQuery)
     relationLoadStrategy: 'join',
     where: {
       userId,
-      ...(filters.status ? { status: filters.status } : {}),
+      // La wishlist vive en wishlist_items: se ignoran filas legadas con ese estado.
+      status: filters.status ?? { not: UserGameStatus.wishlist },
       game: gameFilters,
     },
     select: {

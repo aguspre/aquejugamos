@@ -93,6 +93,13 @@ async function serializeOne(userId: string, item: WishlistItemRow) {
 }
 
 async function resolveBggGame(userId: string, bggId: number) {
+  // Si ya está en el catálogo local no hace falta consultar a BGG.
+  const cached = await prisma.game.findUnique({
+    where: { bggId },
+    select: { id: true, name: true, imageUrl: true, thumbnailUrl: true, bggSyncedAt: true },
+  });
+  if (cached?.bggSyncedAt) return cached;
+
   const { gamesByBggId } = await upsertGamesFromBgg([bggId], {
     onUpstreamFetch: () => getBggGuard().assertUpstreamImportRateLimit(userId),
   });
@@ -129,7 +136,18 @@ export async function listWishlist(userId: string) {
   return items.map((item) => serializeItem(item, owned));
 }
 
+export const MAX_WISHLIST_ITEMS = 500;
+
 export async function createWishlistItem(userId: string, input: CreateWishlistItemInput) {
+  const count = await prisma.wishlistItem.count({ where: { userId } });
+  if (count >= MAX_WISHLIST_ITEMS) {
+    throw badRequest(
+      `Tu wishlist llegó al máximo de ${MAX_WISHLIST_ITEMS} juegos`,
+      undefined,
+      'WISHLIST_LIMIT_REACHED',
+    );
+  }
+
   const game = input.bggId !== undefined ? await resolveBggGame(userId, input.bggId) : null;
   const title = input.title ?? game?.name;
   if (!title) {

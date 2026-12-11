@@ -2,7 +2,7 @@ import { lookup as dnsLookup, type LookupAddress } from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
 import { BlockList, isIP } from 'node:net';
-import { badGateway, badRequest } from '../../utils/errors.js';
+import { badGateway, badRequest, serviceUnavailable } from '../../utils/errors.js';
 
 /**
  * Lectura de links de tiendas para la wishlist.
@@ -54,9 +54,11 @@ for (const [network, prefix] of [
   blockedAddresses.addSubnet(network, prefix, 'ipv4');
 }
 for (const [network, prefix] of [
-  ['::', 128],
-  ['::1', 128],
+  ['::', 96], // incluye ::, ::1 e IPv4-compatible (::7f00:1)
   ['64:ff9b::', 96],
+  ['64:ff9b:1::', 48],
+  ['2001::', 32], // Teredo
+  ['2002::', 16], // 6to4 (puede embeber IPv4 privadas)
   ['100::', 64],
   ['2001:db8::', 32],
   ['fc00::', 7],
@@ -151,13 +153,20 @@ interface FetchedPage {
   html: string;
 }
 
+// Agentes propios: el lookup seguro se aplica siempre a la conexión real y no
+// se hereda un agente/proxy global (NODE_USE_ENV_PROXY, etc.).
+const httpAgent = new http.Agent({ keepAlive: false, lookup: safeLookup as unknown as typeof dnsLookup });
+const httpsAgent = new https.Agent({ keepAlive: false, lookup: safeLookup as unknown as typeof dnsLookup });
+
 function requestOnce(url: URL): Promise<{ status: number; location?: string; contentType: string; body: string }> {
   return new Promise((resolve, reject) => {
-    const client = url.protocol === 'https:' ? https : http;
+    const isHttps = url.protocol === 'https:';
+    const client = isHttps ? https : http;
     const req = client.request(
       url,
       {
         method: 'GET',
+        agent: isHttps ? httpsAgent : httpAgent,
         lookup: safeLookup as unknown as typeof dnsLookup,
         timeout: REQUEST_TIMEOUT_MS,
         headers: {
@@ -172,6 +181,12 @@ function requestOnce(url: URL): Promise<{ status: number; location?: string; con
         if (status >= 300 && status < 400 && res.headers.location) {
           res.resume();
           resolve({ status, location: res.headers.location, contentType, body: '' });
+          return;
+        }
+        if (status < 200 || status >= 300 || (contentType && !/html/i.test(contentType))) {
+          // No hace falta descargar el cuerpo de errores o de archivos que no son HTML.
+          res.destroy();
+          resolve({ status, contentType, body: '' });
           return;
         }
         const chunks: Buffer[] = [];
@@ -208,11 +223,9 @@ async function fetchStorePage(initialUrl: URL): Promise<FetchedPage> {
     let response: Awaited<ReturnType<typeof requestOnce>>;
     try {
       response = await requestOnce(current);
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (code === 'EBLOCKEDADDRESS') {
-        throw badRequest('El link apunta a una dirección no permitida', undefined, 'INVALID_STORE_URL');
-      }
+    } catch {
+      // Mismo mensaje para cualquier fallo (incluida una IP interna): no revelar
+      // qué hosts resuelven a direcciones privadas.
       throw badGateway('No pudimos abrir el link de la tienda. Probá de nuevo o cargalo a mano.', 'STORE_FETCH_FAILED');
     }
 
@@ -460,8 +473,23 @@ export function parseProductMetadata(html: string, pageUrl: URL): StoreLinkPrevi
   };
 }
 
+const MAX_CONCURRENT_FETCHES = 10;
+let activeFetches = 0;
+
 export async function fetchStoreLinkPreview(rawUrl: string): Promise<StoreLinkPreview> {
   const url = parseStoreUrl(rawUrl);
+  if (activeFetches >= MAX_CONCURRENT_FETCHES) {
+    throw serviceUnavailable('Estamos leyendo muchos links a la vez. Probá de nuevo en unos segundos.');
+  }
+  activeFetches += 1;
+  try {
+    return await fetchAndParse(url);
+  } finally {
+    activeFetches -= 1;
+  }
+}
+
+async function fetchAndParse(url: URL): Promise<StoreLinkPreview> {
   const { finalUrl, html } = await fetchStorePage(url);
   const preview = parseProductMetadata(html, finalUrl);
   // Se conserva el link que pegó el usuario (suele ser más limpio que el final).

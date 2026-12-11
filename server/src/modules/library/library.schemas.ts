@@ -57,7 +57,7 @@ export const updateLibraryItemSchema = z.object({
   language: z.enum(GAME_LANGUAGES).nullable().optional(),
   // Catálogo de venta
   forSale: z.boolean().optional(),
-  salePrice: z.number().positive('El precio debe ser mayor a 0').max(1_000_000_000).nullable().optional(),
+  salePrice: z.number().min(0.01, 'El precio debe ser mayor a 0').max(1_000_000_000).nullable().optional(),
   saleCurrency: z
     .string()
     .trim()

@@ -1,5 +1,5 @@
 import { AlertCircle, Check, Dices, Loader2, Search } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../../api/client';
 import type { BggSearchResult } from '../../api/endpoints';
 import { useAppState } from '../../context/AppStateContext';
@@ -81,14 +81,11 @@ export function BggGamePicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialQuery, autoSearch]);
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    void runSearch(query);
-  };
 
   return (
     <div className="space-y-3">
-      <form onSubmit={handleSubmit} className="flex items-center gap-2" role="search">
+      {/* Sin <form>: este buscador se usa dentro del formulario de la wishlist. */}
+      <div className="flex items-center gap-2" role="search">
         <div className="relative flex-1">
           <Search
             className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle"
@@ -98,6 +95,13 @@ export function BggGamePicker({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                e.stopPropagation();
+                void runSearch(query);
+              }
+            }}
             placeholder={placeholder}
             aria-label="Buscar juego en BoardGameGeek"
             autoFocus={autoFocus}
@@ -105,13 +109,14 @@ export function BggGamePicker({
           />
         </div>
         <button
-          type="submit"
+          type="button"
+          onClick={() => void runSearch(query)}
           disabled={searching || query.trim().length < 2}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-forest-600 px-4 text-xs font-bold text-white hover:bg-forest-700 disabled:opacity-60"
         >
           {searching ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : 'Buscar'}
         </button>
-      </form>
+      </div>
 
       {error && (
         <div className="flex items-center gap-2 rounded-xl border border-terracotta-200 bg-terracotta-50 px-3 py-2 text-xs font-semibold text-terracotta-700">

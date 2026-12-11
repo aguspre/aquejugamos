@@ -56,7 +56,12 @@ export function PublicWishlistPage() {
   }, [token]);
 
   useEffect(() => {
-    if (owner) document.title = `Wishlist de ${owner.displayName} · ¿A qué jugamos?`;
+    if (!owner) return;
+    const previousTitle = document.title;
+    document.title = `Wishlist de ${owner.displayName} · ¿A qué jugamos?`;
+    return () => {
+      document.title = previousTitle;
+    };
   }, [owner]);
 
   return (
@@ -119,7 +124,7 @@ export function PublicWishlistPage() {
                     <h2 className="text-[15px] font-bold leading-snug text-ink line-clamp-2">{item.title}</h2>
                     {game && (
                       <p className="flex flex-wrap items-center gap-x-2.5 text-xs text-ink-muted num-tabular">
-                        {game.yearPublished && <span>{game.yearPublished}</span>}
+                        {(game.yearPublished ?? 0) > 0 && <span>{game.yearPublished}</span>}
                         {game.minPlayers && game.maxPlayers && (
                           <span className="inline-flex items-center gap-1">
                             <Users className="h-3 w-3" aria-hidden="true" />

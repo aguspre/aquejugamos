@@ -444,6 +444,8 @@ export async function importGameToLibrary(
     },
     update: {
       status: input.status,
+      // Si deja de estar en tu colección, sale del catálogo de venta.
+      ...(input.status !== UserGameStatus.owned ? { forSale: false, saleListedAt: null } : {}),
       ...(ratingDecimal !== undefined ? { personalRating: ratingDecimal } : {}),
       ...(input.notes !== undefined ? { notes: input.notes } : {}),
     },

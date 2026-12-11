@@ -231,7 +231,7 @@ export function WishlistItemSheet({
       eyebrow="Wishlist"
       title={isEdit ? 'Editar deseo' : 'Agregar a la wishlist'}
       footer={
-        showForm ? (
+        showForm && (isEdit || mode === 'link') ? (
           <button
             type="submit"
             form="wishlist-item-form"
@@ -249,7 +249,7 @@ export function WishlistItemSheet({
       }
     >
       {!isEdit && (
-        <div role="tablist" aria-label="Cómo agregar" className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-canvas-subtle p-1">
+        <div role="group" aria-label="Cómo agregar" className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-canvas-subtle p-1">
           {(
             [
               { id: 'bgg', label: 'Buscar en BGG', icon: Search },
@@ -259,13 +259,12 @@ export function WishlistItemSheet({
             <button
               key={id}
               type="button"
-              role="tab"
-              aria-selected={mode === id}
+              aria-pressed={mode === id}
               onClick={() => {
                 setMode(id);
                 setError(null);
               }}
-              className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition ${
+              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition ${
                 mode === id ? 'bg-surface text-ink shadow-xs' : 'text-ink-muted'
               }`}
             >
@@ -299,7 +298,7 @@ export function WishlistItemSheet({
                 type="button"
                 disabled={addingBggId !== null}
                 onClick={() => void addFromBgg(result)}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-forest-600 px-3 text-xs font-bold text-white hover:bg-forest-700 disabled:opacity-70"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-forest-600 px-3 text-xs font-bold text-white hover:bg-forest-700 disabled:opacity-70"
               >
                 {addingBggId === result.bggId ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -343,7 +342,7 @@ export function WishlistItemSheet({
                 <button
                   type="button"
                   onClick={() => setShowForm(true)}
-                  className="text-xs font-semibold text-forest-700 underline-offset-2 hover:underline"
+                  className="min-h-11 text-xs font-semibold text-forest-700 underline-offset-2 hover:underline"
                 >
                   Prefiero cargarlo a mano
                 </button>
@@ -397,6 +396,7 @@ export function WishlistItemSheet({
                     onChange={(e) => setPriceInput(e.target.value)}
                     placeholder="Opcional"
                     aria-invalid={priceInvalid}
+                    aria-describedby="wishlist-price-hint"
                     className={`${inputClass} num-tabular`}
                   />
                 </label>
@@ -405,7 +405,7 @@ export function WishlistItemSheet({
                   <select
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value)}
-                    className="min-h-11 rounded-xl border border-border bg-canvas/70 px-3 text-sm font-bold text-ink focus:border-forest-600 focus:outline-none"
+                    className="min-h-11 rounded-xl border border-border bg-canvas/70 px-3 text-base sm:text-sm font-bold text-ink focus:border-forest-600 focus:outline-none"
                   >
                     {CURRENCY_OPTIONS.map((code) => (
                       <option key={code} value={code}>
@@ -416,11 +416,13 @@ export function WishlistItemSheet({
                 </label>
               </div>
               {priceInvalid ? (
-                <p className="-mt-2 text-xs font-semibold text-terracotta-700">
+                <p id="wishlist-price-hint" className="-mt-2 text-xs font-semibold text-terracotta-700">
                   Escribí solo números, por ejemplo 45000 o 45.000.
                 </p>
               ) : parsedPrice !== null ? (
-                <p className="-mt-2 text-xs text-ink-subtle">{formatPrice(parsedPrice, currency)}</p>
+                <p id="wishlist-price-hint" className="-mt-2 text-xs text-ink-subtle">
+                  {formatPrice(parsedPrice, currency)}
+                </p>
               ) : null}
 
               <label className="block space-y-1">
@@ -450,7 +452,7 @@ export function WishlistItemSheet({
                         type="button"
                         onClick={() => setLinkedGame(null)}
                         aria-label="Desvincular de BGG"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas-subtle"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas-subtle"
                       >
                         <Unlink className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -458,7 +460,7 @@ export function WishlistItemSheet({
                     <button
                       type="button"
                       onClick={() => setPickingGame((v) => !v)}
-                      className="min-h-9 rounded-lg border border-border bg-surface px-3 text-xs font-bold text-ink"
+                      className="min-h-11 rounded-lg border border-border bg-surface px-3 text-xs font-bold text-ink"
                     >
                       {pickingGame ? 'Cerrar' : linkedGame ? 'Cambiar' : 'Vincular'}
                     </button>
@@ -481,7 +483,7 @@ export function WishlistItemSheet({
                           if (!title.trim()) setTitle(result.name);
                           setPickingGame(false);
                         }}
-                        className="min-h-9 rounded-xl bg-forest-600 px-3 text-xs font-bold text-white hover:bg-forest-700"
+                        className="min-h-11 rounded-xl bg-forest-600 px-3 text-xs font-bold text-white hover:bg-forest-700"
                       >
                         {linkedGame?.bggId === result.bggId ? 'Elegido' : 'Es este'}
                       </button>

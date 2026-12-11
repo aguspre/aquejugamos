@@ -60,7 +60,12 @@ export function PublicSalePage() {
   }, [token]);
 
   useEffect(() => {
-    if (owner) document.title = `Juegos en venta de ${owner.displayName} · ¿A qué jugamos?`;
+    if (!owner) return;
+    const previousTitle = document.title;
+    document.title = `Juegos en venta de ${owner.displayName} · ¿A qué jugamos?`;
+    return () => {
+      document.title = previousTitle;
+    };
   }, [owner]);
 
   const visible = useMemo(() => {
@@ -158,7 +163,7 @@ export function PublicSalePage() {
                         <LanguageBadge language={item.language} className="ml-1.5 -translate-y-px" />
                       </h2>
                       <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-xs text-ink-muted num-tabular">
-                        {game.yearPublished && <span>{game.yearPublished}</span>}
+                        {(game.yearPublished ?? 0) > 0 && <span>{game.yearPublished}</span>}
                         {players && (
                           <span className="inline-flex items-center gap-1">
                             <Users className="h-3 w-3" aria-hidden="true" />

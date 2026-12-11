@@ -117,11 +117,13 @@ export function SaleEditorSheet({ game, onClose, onSave }: SaleEditorSheetProps)
     >
       <form id="sale-editor-form" onSubmit={handleSubmit} className="space-y-4">
         <div className="flex items-center gap-3">
-          <img
-            src={game.thumbnailUrl || game.imageUrl}
-            alt=""
-            className="h-14 w-14 shrink-0 rounded-xl border border-border bg-canvas-subtle object-cover"
-          />
+          {(game.thumbnailUrl || game.imageUrl) && (
+            <img
+              src={game.thumbnailUrl || game.imageUrl}
+              alt=""
+              className="h-14 w-14 shrink-0 rounded-xl border border-border bg-canvas-subtle object-cover"
+            />
+          )}
           <p className="text-xs text-ink-muted">
             Aparece en tu link público de venta con sus datos básicos, el estado de la copia y el
             precio.
@@ -147,7 +149,7 @@ export function SaleEditorSheet({ game, onClose, onSave }: SaleEditorSheetProps)
             <select
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
-              className="min-h-11 rounded-xl border border-border bg-canvas/70 px-3 text-sm font-bold text-ink focus:border-forest-600 focus:outline-none"
+              className="min-h-11 rounded-xl border border-border bg-canvas/70 px-3 text-base sm:text-sm font-bold text-ink focus:border-forest-600 focus:outline-none"
             >
               {CURRENCY_OPTIONS.map((code) => (
                 <option key={code} value={code}>

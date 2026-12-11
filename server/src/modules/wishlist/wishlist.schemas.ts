@@ -21,7 +21,7 @@ export const currencySchema = z
   .toUpperCase()
   .regex(/^[A-Z]{3}$/, 'Moneda inválida (usá el código de 3 letras, ej. ARS o USD)');
 
-const priceSchema = z.number().positive('El precio debe ser mayor a 0').max(1_000_000_000);
+const priceSchema = z.number().min(0.01, 'El precio debe ser mayor a 0').max(1_000_000_000);
 
 export const wishlistItemParamsSchema = z.object({
   id: z.string().uuid('id debe ser un UUID válido'),

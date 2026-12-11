@@ -8,9 +8,10 @@ import {
   RefreshCw,
   Share2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { shareApi } from '../../api/endpoints';
+import { useAuth } from '../../context/AuthContext';
 import type { ShareKind } from '../../types/domain';
 import { buildPublicShareUrl } from '../../utils/sale';
 
@@ -34,17 +35,26 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmRotate, setConfirmRotate] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [pendingAction, setPendingAction] = useState<'rotate' | 'disable' | null>(null);
+  const { isAuthenticated, backendUser } = useAuth();
+  const ready = isAuthenticated && Boolean(backendUser);
 
   useEffect(() => {
+    // Sin sesión lista el request saldría sin token: esperar para no mostrar
+    // "Crear link" (que regeneraría y rompería el link ya compartido).
+    if (!ready) return;
     let cancelled = false;
     setLoading(true);
+    setLoadFailed(false);
     void shareApi
       .get()
       .then(({ links }) => {
         if (!cancelled) setToken(links[kind]);
       })
       .catch(() => {
-        if (!cancelled) setError('No pudimos cargar tu link para compartir.');
+        if (!cancelled) setLoadFailed(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -52,12 +62,17 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
     return () => {
       cancelled = true;
     };
-  }, [kind]);
+  }, [kind, ready, reloadKey]);
 
   const url = token ? buildPublicShareUrl(kind, token) : null;
 
-  const run = async (action: () => Promise<void>, fallback: string) => {
+  const run = async (
+    kind_: 'rotate' | 'disable',
+    action: () => Promise<void>,
+    fallback: string,
+  ) => {
     setBusy(true);
+    setPendingAction(kind_);
     setError(null);
     try {
       await action();
@@ -65,29 +80,36 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
       setError(err instanceof ApiError ? err.message : fallback);
     } finally {
       setBusy(false);
+      setPendingAction(null);
     }
   };
 
   const createOrRotate = () =>
-    run(async () => {
+    run('rotate', async () => {
       const result = await shareApi.rotate(kind);
       setToken(result.token);
       setConfirmRotate(false);
     }, 'No se pudo generar el link.');
 
   const disable = () =>
-    run(async () => {
+    run('disable', async () => {
       await shareApi.disable(kind);
       setToken(null);
       setConfirmRotate(false);
     }, 'No se pudo desactivar el link.');
+
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+  }, []);
 
   const copy = async () => {
     if (!url) return;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       setError('No se pudo copiar. Mantené presionado el link para copiarlo.');
     }
@@ -123,10 +145,22 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
         </div>
       </div>
 
-      {loading ? (
+      {loading || !ready ? (
         <div className="flex items-center gap-2 text-xs font-semibold text-ink-muted">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           Cargando link…
+        </div>
+      ) : loadFailed ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-xs font-semibold text-terracotta-700">No pudimos cargar tu link.</p>
+          <button
+            type="button"
+            onClick={() => setReloadKey((k) => k + 1)}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-bold text-ink hover:bg-canvas-subtle"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Reintentar
+          </button>
         </div>
       ) : url ? (
         <div className="space-y-2.5">
@@ -139,7 +173,7 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
               target="_blank"
               rel="noreferrer"
               aria-label="Abrir el link público en otra pestaña"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas-subtle hover:text-ink"
+              className="-my-1 -mr-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas-subtle hover:text-ink"
             >
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
             </a>
@@ -177,7 +211,7 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
                   type="button"
                   disabled={busy}
                   onClick={() => setConfirmRotate(false)}
-                  className="min-h-9 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-ink-muted"
+                  className="min-h-11 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-ink-muted"
                 >
                   Cancelar
                 </button>
@@ -185,18 +219,22 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
                   type="button"
                   disabled={busy}
                   onClick={() => void disable()}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-terracotta-200 bg-surface px-3 text-xs font-bold text-terracotta-700"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-terracotta-200 bg-surface px-3 text-xs font-bold text-terracotta-700"
                 >
-                  <Link2Off className="h-3.5 w-3.5" aria-hidden="true" />
+                  {pendingAction === 'disable' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Link2Off className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
                   Dejar de compartir
                 </button>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => void createOrRotate()}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-ochre-500 px-3 text-xs font-bold text-white"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-forest-600 px-3 text-xs font-bold text-white hover:bg-forest-700"
                 >
-                  {busy ? (
+                  {pendingAction === 'rotate' ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                   ) : (
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -209,7 +247,7 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
             <button
               type="button"
               onClick={() => setConfirmRotate(true)}
-              className="text-xs font-semibold text-ink-subtle underline-offset-2 hover:text-ink hover:underline"
+              className="min-h-11 text-xs font-semibold text-ink-subtle underline-offset-2 hover:text-ink hover:underline"
             >
               Regenerar o desactivar el link
             </button>

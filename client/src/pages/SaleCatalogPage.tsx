@@ -1,5 +1,5 @@
-import { AlertCircle, Check, Dices, Pencil, Plus, Search, Tag } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, Check, Dices, Pencil, Plus, RefreshCw, Search, Tag } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { GuestLockedView } from '../components/auth/GuestLockedView';
 import { LibrarySectionNav } from '../components/library/LibrarySectionNav';
 import { SaleEditorSheet } from '../components/library/SaleEditorSheet';
@@ -34,6 +34,10 @@ export function SaleCatalogPage() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerQuery, setPickerQuery] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+  }, []);
 
   useEffect(() => {
     if (!isAuthenticated || !backendUser) return;
@@ -142,9 +146,17 @@ export function SaleCatalogPage() {
       {loadingLibrary ? (
         <PageLoadingSkeleton variant="library" />
       ) : libraryError && library.length === 0 ? (
-        <div role="alert" className="flex items-center gap-2 rounded-2xl border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm font-semibold text-terracotta-700">
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm font-semibold text-terracotta-700">
           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {libraryError}
+          <span className="flex-1">{libraryError}</span>
+          <button
+            type="button"
+            onClick={() => void ensureLibraryLoaded(true)}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-terracotta-500 px-4 text-xs font-bold text-white hover:bg-terracotta-600"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Reintentar
+          </button>
         </div>
       ) : forSale.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-border-strong bg-surface/80 px-6 py-12 text-center space-y-3">
@@ -164,12 +176,18 @@ export function SaleCatalogPage() {
             const condition = saleConditionLabel(game.saleCondition);
             return (
               <li key={game.id} className="tabletop-card flex gap-3 p-3">
-                <img
-                  src={game.thumbnailUrl || game.imageUrl}
-                  alt={`Portada de ${game.name}`}
-                  loading="lazy"
-                  className="h-20 w-20 shrink-0 rounded-xl border border-border bg-canvas-subtle object-cover"
-                />
+                {game.thumbnailUrl || game.imageUrl ? (
+                  <img
+                    src={game.thumbnailUrl || game.imageUrl}
+                    alt={`Portada de ${game.name}`}
+                    loading="lazy"
+                    className="h-20 w-20 shrink-0 rounded-xl border border-border bg-canvas-subtle object-cover"
+                  />
+                ) : (
+                  <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-border bg-canvas-subtle">
+                    <Dices className="h-6 w-6 text-ink-subtle/70" aria-hidden="true" />
+                  </span>
+                )}
                 <div className="min-w-0 flex-1 space-y-1">
                   <h3 className="text-sm font-bold leading-snug text-ink line-clamp-2">
                     {game.name}
@@ -267,7 +285,8 @@ export function SaleCatalogPage() {
                 ? 'Publicación actualizada.'
                 : '¡Juego publicado en tu catálogo!',
           );
-          setTimeout(() => setToast(null), 4000);
+          if (toastTimer.current) clearTimeout(toastTimer.current);
+          toastTimer.current = setTimeout(() => setToast(null), 4000);
         }}
       />
     </div>

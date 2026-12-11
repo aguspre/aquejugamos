@@ -13,7 +13,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../api/client';
 import { wishlistApi } from '../api/endpoints';
 import { GuestLockedView } from '../components/auth/GuestLockedView';
@@ -53,6 +53,10 @@ export function WishlistPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+  }, []);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<WishlistItem | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -78,7 +82,8 @@ export function WishlistPage() {
 
   const showToast = (text: string) => {
     setToast(text);
-    setTimeout(() => setToast(null), 4000);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 4000);
   };
 
   const existingBggIds = useMemo(
@@ -242,7 +247,7 @@ export function WishlistPage() {
                     <h3 className="text-[15px] font-bold leading-snug text-ink line-clamp-2">{item.title}</h3>
                     {item.game && (
                       <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-ink-muted num-tabular">
-                        {item.game.yearPublished && <span>{item.game.yearPublished}</span>}
+                        {(item.game.yearPublished ?? 0) > 0 && <span>{item.game.yearPublished}</span>}
                         {item.game.minPlayers && item.game.maxPlayers && (
                           <span className="inline-flex items-center gap-1">
                             <Users className="h-3 w-3" aria-hidden="true" />
@@ -281,7 +286,7 @@ export function WishlistPage() {
                       type="button"
                       disabled={busy}
                       onClick={() => setConfirmDeleteId(null)}
-                      className="min-h-9 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-ink-muted"
+                      className="min-h-11 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-ink-muted"
                     >
                       Cancelar
                     </button>
@@ -289,7 +294,7 @@ export function WishlistPage() {
                       type="button"
                       disabled={busy}
                       onClick={() => void handleDelete(item)}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-terracotta-600 px-3 text-xs font-bold text-white"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-terracotta-600 px-3 text-xs font-bold text-white"
                     >
                       {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
                       Quitar
@@ -302,7 +307,7 @@ export function WishlistPage() {
                         href={item.storeUrl}
                         target="_blank"
                         rel="noopener noreferrer nofollow"
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-bold text-ink hover:bg-canvas-subtle"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-bold text-ink hover:bg-canvas-subtle"
                       >
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                         Ver en tienda
@@ -313,7 +318,7 @@ export function WishlistPage() {
                       disabled={busy || !item.game}
                       onClick={() => void handleAcquire(item)}
                       title={item.game ? 'Pasarlo a Mis juegos' : 'Vinculalo con BGG (Editar) para pasarlo a tu ludoteca'}
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-forest-600 px-3 text-xs font-bold text-white hover:bg-forest-700 disabled:opacity-50"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-forest-600 px-3 text-xs font-bold text-white hover:bg-forest-700 disabled:opacity-50"
                     >
                       {busy ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -322,6 +327,11 @@ export function WishlistPage() {
                       )}
                       ¡Lo conseguí!
                     </button>
+                    {!item.game && (
+                      <span className="text-[11px] text-ink-subtle">
+                        Vinculalo con BGG (Editar) para pasarlo a tu ludoteca
+                      </span>
+                    )}
                     <div className="ml-auto flex items-center gap-1">
                       <button
                         type="button"
@@ -330,7 +340,7 @@ export function WishlistPage() {
                           setSheetOpen(true);
                         }}
                         aria-label={`Editar ${item.title}`}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-ink-muted hover:bg-canvas-subtle hover:text-ink"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-ink-muted hover:bg-canvas-subtle hover:text-ink"
                       >
                         <Pencil className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -338,7 +348,7 @@ export function WishlistPage() {
                         type="button"
                         onClick={() => setConfirmDeleteId(item.id)}
                         aria-label={`Quitar ${item.title} de la wishlist`}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-ink-muted hover:bg-terracotta-50 hover:text-terracotta-700"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-ink-muted hover:bg-terracotta-50 hover:text-terracotta-700"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
