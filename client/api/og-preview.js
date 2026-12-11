@@ -1,3 +1,11 @@
+import {
+  fetchShareData,
+  isShareKind,
+  isValidShareToken,
+  resolveApiBase,
+  setShareHeaders,
+} from './_share.js';
+
 const SITE_NAME = '¿A qué jugamos?';
 const DEFAULT_TITLE = '¿A qué jugamos? — Ludoteca Colaborativa';
 const DEFAULT_DESCRIPTION =
@@ -5,8 +13,6 @@ const DEFAULT_DESCRIPTION =
 const DEFAULT_HOST = 'aquejugamos-chi.vercel.app';
 const DEFAULT_TIMEZONE = 'America/Argentina/Buenos_Aires';
 const FETCH_TIMEOUT_MS = 4500;
-// Mismo formato que valida el backend en /api/public/:kind/:token.
-const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{16,32}$/;
 
 function firstValue(value) {
   if (Array.isArray(value)) return value[0];
@@ -314,53 +320,26 @@ async function fetchInvitePreview(apiBase, { kind, invite, inviteCode, seriesTok
   }
 }
 
-async function fetchSharePreview(apiBase, { kind, shareToken }) {
-  if (!apiBase || (kind !== 'sale' && kind !== 'wishlist')) return null;
-  if (!SHARE_TOKEN_RE.test(shareToken)) return null;
-
-  const endpoint = `${apiBase}/api/public/${kind}/${encodeURIComponent(shareToken)}`;
-  try {
-    const response = await fetch(endpoint, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': 'AQueJugamos-OGPreview/1.0',
-      },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-
-    if (!response.ok) return null;
-    const data = await response.json();
-    const ownerName = data?.owner?.displayName;
-    if (typeof ownerName !== 'string' || !ownerName.trim()) return null;
-    return {
-      kind,
-      ownerName,
-      itemsCount: Array.isArray(data.items) ? data.items.length : null,
-    };
-  } catch {
-    return null;
-  }
-}
-
 export default async function handler(req, res) {
   const params = getQueryParams(req);
   const origin = resolveOrigin(req);
   const canonicalUrl = resolveCanonicalUrl(origin, params);
-  const imageUrl = `${origin}/og-image.jpg`;
+  const isShareLink = isShareKind(params.kind);
+  const imageUrl =
+    isShareLink && isValidShareToken(params.shareToken)
+      ? `${origin}/api/og-image?kind=${params.kind}&shareToken=${encodeURIComponent(params.shareToken)}`
+      : `${origin}/og-image.jpg`;
   const timeZone = process.env.OG_TIMEZONE || DEFAULT_TIMEZONE;
 
-  const apiBase = (
-    process.env.API_BASE_URL ||
-    process.env.VITE_API_BASE_URL ||
-    process.env.VITE_API_URL ||
-    ''
-  ).replace(/\/+$/, '');
+  const apiBase = resolveApiBase();
 
-  const preview =
-    params.kind === 'sale' || params.kind === 'wishlist'
-      ? await fetchSharePreview(apiBase, params)
-      : await fetchInvitePreview(apiBase, params);
+  let preview;
+  if (isShareLink) {
+    const share = await fetchShareData(apiBase, params.kind, params.shareToken);
+    preview = share && { kind: share.kind, ownerName: share.ownerName, itemsCount: share.itemsCount };
+  } else {
+    preview = await fetchInvitePreview(apiBase, params);
+  }
   const metadata = buildPreviewMetadata(preview, timeZone);
   const html = renderOgHtml({
     ...metadata,
@@ -368,15 +347,10 @@ export default async function handler(req, res) {
     imageUrl,
   });
 
-  const isShareLink = params.kind === 'sale' || params.kind === 'wishlist';
-
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   if (isShareLink) {
-    // Igual que el backend: cache corto para que un link desactivado deje de
-    // mostrar datos enseguida, y sin indexar el nombre del dueño.
-    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
-    res.setHeader('X-Robots-Tag', 'noindex');
+    setShareHeaders(res);
   } else {
     res.setHeader(
       'Cache-Control',

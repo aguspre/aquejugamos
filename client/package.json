@@ -14,7 +14,9 @@
     "lucide-react": "^0.503.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "react-router-dom": "^7.5.0"
+    "react-router-dom": "^7.5.0",
+    "satori": "^0.64.3",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.4",

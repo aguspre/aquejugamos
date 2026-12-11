@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/og-image.js": {
+      "includeFiles": "api/_fonts/**"
+    }
+  },
   "headers": [
     {
       "source": "/og-image.jpg",
