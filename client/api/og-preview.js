@@ -5,8 +5,9 @@ import {
   setShareHeaders,
 } from './_share.js';
 
-// Tamaño del collage cuadrado que genera og-image.js.
-const OG_IMAGE_SIZE = 800;
+// Query del link "completo" (publicaciones). Debe coincidir con vercel.json
+// y con buildPublicShareUrl del cliente.
+const FULL_FORMAT_QUERY = 'formato=completo';
 
 const SITE_NAME = '¿A qué jugamos?';
 const DEFAULT_TITLE = '¿A qué jugamos? — Ludoteca Colaborativa';
@@ -247,6 +248,7 @@ function getQueryParams(req) {
       inviteCode: firstValue(req.query.inviteCode)?.trim() || '',
       seriesToken: firstValue(req.query.seriesToken)?.trim() || '',
       shareToken: firstValue(req.query.shareToken)?.trim() || '',
+      full: firstValue(req.query.full) === '1',
     };
   }
 
@@ -258,6 +260,7 @@ function getQueryParams(req) {
     inviteCode: parsed.searchParams.get('inviteCode')?.trim() || '',
     seriesToken: parsed.searchParams.get('seriesToken')?.trim() || '',
     shareToken: parsed.searchParams.get('shareToken')?.trim() || '',
+    full: parsed.searchParams.get('full') === '1',
   };
 }
 
@@ -275,13 +278,14 @@ function resolveOrigin(req) {
 
 function resolveCanonicalUrl(
   origin,
-  { kind, sessionId, invite, inviteCode, seriesToken, shareToken },
+  { kind, sessionId, invite, inviteCode, seriesToken, shareToken, full },
 ) {
+  const formatSuffix = full ? `?${FULL_FORMAT_QUERY}` : '';
   if (kind === 'sale' && shareToken) {
-    return `${origin}/venta/${encodeURIComponent(shareToken)}`;
+    return `${origin}/venta/${encodeURIComponent(shareToken)}${formatSuffix}`;
   }
   if (kind === 'wishlist' && shareToken) {
-    return `${origin}/wishlist/${encodeURIComponent(shareToken)}`;
+    return `${origin}/wishlist/${encodeURIComponent(shareToken)}${formatSuffix}`;
   }
   if (kind === 'series' && seriesToken) {
     return `${origin}/s/${encodeURIComponent(seriesToken)}`;
@@ -344,17 +348,22 @@ export default async function handler(req, res) {
   if (isShareLink) {
     const share = await fetchShareData(apiBase, params.kind, params.shareToken);
     preview = share && { kind: share.kind, ownerName: share.ownerName, itemsCount: share.itemsCount };
-    if (share?.covers.length) {
-      // Collage cuadrado: WhatsApp y Facebook muestran el preview compacto,
-      // que recorta un cuadrado. "v" cambia la URL para no reusar la versión
-      // apaisada que los crawlers ya tengan cacheada.
-      image = {
-        imageUrl: `${origin}/api/og-image?kind=${params.kind}&shareToken=${encodeURIComponent(params.shareToken)}&v=2`,
-        imageWidth: OG_IMAGE_SIZE,
-        imageHeight: OG_IMAGE_SIZE,
-        twitterCard: 'summary',
-      };
-    }
+    // Dos links: el compacto (default, para WhatsApp y comentarios) lleva una
+    // imagen cuadrada; el completo (?formato=completo, para publicaciones)
+    // una horizontal. Ver og-image.js. "v" cambia la URL para no reusar
+    // versiones anteriores que los crawlers tengan cacheadas.
+    const imageSize = params.full
+      ? { imageWidth: 1200, imageHeight: 630, twitterCard: 'summary_large_image' }
+      : { imageWidth: 800, imageHeight: 800, twitterCard: 'summary' };
+    image = share?.covers.length
+      ? {
+          imageUrl: `${origin}/api/og-image?kind=${params.kind}&shareToken=${encodeURIComponent(params.shareToken)}${params.full ? '&format=full' : ''}&v=3`,
+          ...imageSize,
+        }
+      : {
+          imageUrl: `${origin}${params.full ? '/og-image.jpg' : '/og-image-square.jpg'}`,
+          ...imageSize,
+        };
   } else {
     preview = await fetchInvitePreview(apiBase, params);
   }

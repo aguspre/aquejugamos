@@ -70,10 +70,22 @@ export function wishlistPriorityMeta(priority: WishlistPriority) {
   return WISHLIST_PRIORITY_OPTIONS.find((opt) => opt.id === priority) ?? WISHLIST_PRIORITY_OPTIONS[1]!;
 }
 
-/** Link público absoluto para compartir. */
-export function buildPublicShareUrl(kind: 'sale' | 'wishlist', token: string): string {
+/**
+ * Formato de la vista previa del link: "compact" (miniatura cuadrada, para
+ * WhatsApp y comentarios) o "full" (imagen horizontal, para publicaciones).
+ */
+export type ShareLinkFormat = 'compact' | 'full';
+
+/** Link público absoluto para compartir. El formato solo cambia la vista previa. */
+export function buildPublicShareUrl(
+  kind: 'sale' | 'wishlist',
+  token: string,
+  format: ShareLinkFormat = 'compact',
+): string {
   const path = kind === 'sale' ? `/venta/${token}` : `/wishlist/${token}`;
-  return `${window.location.origin}${path}`;
+  // Debe coincidir con FULL_FORMAT_QUERY de client/api/og-preview.js y vercel.json.
+  const query = format === 'full' ? '?formato=completo' : '';
+  return `${window.location.origin}${path}${query}`;
 }
 
 /** Limpia el título de una tienda para buscarlo en BGG ("Cascadia - Juego de Mesa | Tienda" → "Cascadia"). */

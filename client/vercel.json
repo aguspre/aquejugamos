@@ -119,9 +119,41 @@
           "type": "header",
           "key": "user-agent",
           "value": "(?i).*(whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|telegrambot|discordbot|slackbot|linkedinbot|skypeuripreview|applebot|embedly|viber|vkshare|pinterest|googlebot|bingbot|opengraph|linkpreview).*"
+        },
+        {
+          "type": "query",
+          "key": "formato",
+          "value": "completo"
+        }
+      ],
+      "destination": "/api/og-preview?kind=sale&shareToken=:shareToken&full=1"
+    },
+    {
+      "source": "/venta/:shareToken",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|telegrambot|discordbot|slackbot|linkedinbot|skypeuripreview|applebot|embedly|viber|vkshare|pinterest|googlebot|bingbot|opengraph|linkpreview).*"
         }
       ],
       "destination": "/api/og-preview?kind=sale&shareToken=:shareToken"
+    },
+    {
+      "source": "/wishlist/:shareToken",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|telegrambot|discordbot|slackbot|linkedinbot|skypeuripreview|applebot|embedly|viber|vkshare|pinterest|googlebot|bingbot|opengraph|linkpreview).*"
+        },
+        {
+          "type": "query",
+          "key": "formato",
+          "value": "completo"
+        }
+      ],
+      "destination": "/api/og-preview?kind=wishlist&shareToken=:shareToken&full=1"
     },
     {
       "source": "/wishlist/:shareToken",
