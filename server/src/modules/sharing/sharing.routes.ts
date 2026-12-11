@@ -40,9 +40,14 @@ export async function shareRoutes(app: FastifyInstance): Promise<void> {
   });
 }
 
-function setPublicHeaders(reply: FastifyReply) {
+function setPublicHeaders(reply: FastifyReply, { personalData = false } = {}) {
   // Cache corto: si el dueño desactiva el link deja de verse enseguida.
-  reply.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+  // Con datos personales (teléfono del catálogo de venta) solo cachea el
+  // navegador: ningún caché compartido/CDN guarda el número.
+  reply.header(
+    'Cache-Control',
+    personalData ? 'private, max-age=30' : 'public, max-age=30, stale-while-revalidate=60',
+  );
   reply.header('X-Robots-Tag', 'noindex');
 }
 
@@ -51,7 +56,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
   app.get('/sale/:token', async (request, reply) => {
     const { token } = publicTokenParamsSchema.parse(request.params);
     const catalog = await getPublicSaleCatalog(token);
-    setPublicHeaders(reply);
+    setPublicHeaders(reply, { personalData: catalog.contact !== null });
     return catalog;
   });
 

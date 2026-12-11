@@ -143,6 +143,12 @@ export interface PublicOwner {
   avatarUrl: string | null;
 }
 
+/** Contacto del dueño del catálogo (solo si activó mostrar su teléfono). */
+export interface PublicSaleContact {
+  /** Número en formato wa.me: solo dígitos, con código de país. */
+  whatsapp: string;
+}
+
 export interface PublicSaleItem {
   price: number | null;
   currency: string;

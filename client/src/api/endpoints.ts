@@ -3,6 +3,7 @@ import type {
   ProposalStatus,
   RecurrenceFrequency,
   PublicOwner,
+  PublicSaleContact,
   PublicSaleItem,
   PublicWishlistItem,
   RsvpStatus,
@@ -266,6 +267,8 @@ export const authApi = {
     displayName?: string;
     avatarUrl?: string | null;
     bggUsername?: string | null;
+    phone?: string | null;
+    showPhoneOnSale?: boolean;
   }) =>
     apiRequest<{ user: AuthUserResponse }>('/api/auth/me', {
       method: 'PATCH',
@@ -380,7 +383,7 @@ export const shareApi = {
 
 export const publicApi = {
   sale: (token: string) =>
-    apiRequest<{ owner: PublicOwner; items: PublicSaleItem[] }>(
+    apiRequest<{ owner: PublicOwner; items: PublicSaleItem[]; contact: PublicSaleContact | null }>(
       `/api/public/sale/${encodeURIComponent(token)}`,
     ),
   wishlist: (token: string) =>

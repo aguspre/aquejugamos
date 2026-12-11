@@ -50,10 +50,21 @@ function publicOwner(user: { displayName: string; avatarUrl: string | null }) {
   return { displayName: user.displayName, avatarUrl: user.avatarUrl };
 }
 
+/**
+ * Contacto por WhatsApp del catálogo de venta. Solo existe si el dueño lo
+ * activó Y tiene teléfono (se chequean ambos al leer, no solo el flag).
+ * `whatsapp` va en el formato de wa.me: solo dígitos, sin el "+".
+ */
+function saleContact(owner: { phone: string | null; showPhoneOnSale: boolean }) {
+  const digits = owner.phone?.replace(/\D/g, '');
+  return owner.showPhoneOnSale && digits ? { whatsapp: digits } : null;
+}
+
 export async function getPublicSaleCatalog(token: string) {
   const owner = await prisma.user.findUnique({
     where: { saleShareToken: token },
-    select: { id: true, displayName: true, avatarUrl: true },
+    // phone/showPhoneOnSale solo para `contact`: nunca pasan por publicOwner().
+    select: { id: true, displayName: true, avatarUrl: true, phone: true, showPhoneOnSale: true },
   });
   if (!owner) throw notFound('Este catálogo no existe o ya no está disponible', 'SHARE_NOT_FOUND');
 
@@ -75,6 +86,7 @@ export async function getPublicSaleCatalog(token: string) {
 
   return {
     owner: publicOwner(owner),
+    contact: saleContact(owner),
     items: entries.map((entry) => ({
       price: decimalToNumber(entry.salePrice),
       currency: entry.saleCurrency,

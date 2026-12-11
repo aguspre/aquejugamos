@@ -20,6 +20,7 @@ import { DesignSystemPreview } from './pages/DesignSystemPreview';
 import { GroupsPage } from './pages/GroupsPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { LibraryPage } from './pages/LibraryPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { PublicSalePage } from './pages/PublicSalePage';
 import { PublicWishlistPage } from './pages/PublicWishlistPage';
 import { SaleCatalogPage } from './pages/SaleCatalogPage';
@@ -203,6 +204,7 @@ export function App() {
               <Route path="/library/sale" element={<SaleCatalogPage />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/groups" element={<GroupsPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
               <Route path="/status" element={<StatusMonitorPage />} />
               <Route path="/preview" element={<DesignSystemPreview />} />
             </Route>

@@ -4,9 +4,20 @@ import { Link } from 'react-router-dom';
 import { ThemeToggle } from '../ui/ThemeToggle';
 
 /** Marco de las páginas públicas compartibles (sin AppShell ni sesión). */
-export function PublicPageShell({ children }: { children: ReactNode }) {
+export function PublicPageShell({
+  children,
+  bottomInset = false,
+}: {
+  children: ReactNode;
+  /** Deja lugar al final de la página para un botón flotante (no tapa el footer). */
+  bottomInset?: boolean;
+}) {
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
+    <div
+      className={`flex min-h-dvh flex-col bg-canvas text-ink ${
+        bottomInset ? 'pb-[calc(5rem+env(safe-area-inset-bottom))]' : ''
+      }`}
+    >
       <header className="sticky top-0 z-20 border-b border-border bg-surface/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <Link to="/" className="flex items-center gap-2.5">
