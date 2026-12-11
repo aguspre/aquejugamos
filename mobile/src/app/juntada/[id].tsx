@@ -38,6 +38,7 @@ export default function SessionDetailScreen() {
   const { data: session, error, loading, refreshing, refresh, reload } = useRemoteData(
     async () => (await api.sessions.getDetail(id)).session,
     [id],
+    { cacheKey: `session:${id}` },
   );
   const [busy, setBusy] = useState(false);
   // El estado tarda un render en llegar: el ref frena el doble toque en el mismo instante.

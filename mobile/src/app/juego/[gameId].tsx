@@ -1,11 +1,11 @@
 import type { LibraryStatus } from '@aquejugamos/shared/http';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { LoadingState, MessageState } from '@/components/states';
-import { api } from '@/lib/api';
 import {
   displayName,
   LIBRARY_STATUSES,
@@ -16,6 +16,7 @@ import {
   STATUS_LABEL,
   useLibrary,
 } from '@/lib/library';
+import { runOrQueue } from '@/lib/offline/outbox';
 import { usePalette } from '@/lib/theme';
 
 function weightLabel(weight: number | null): string | null {
@@ -73,8 +74,10 @@ export default function GameScreen() {
     setSaving(true);
     setActionError(null);
     try {
-      await api.library.updateItem(item.gameId, { status });
-      patchLibraryItem(item.gameId, { status });
+      // Sin conexión queda en la cola y se manda al volver la red.
+      const result = await runOrQueue({ kind: 'library.update', gameId: item.gameId, status });
+      // Si quedó en la cola, ya se ve aplicado desde ahí.
+      if (result === 'sent') patchLibraryItem(item.gameId, { status });
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'No se pudo guardar.');
     } finally {
@@ -91,10 +94,10 @@ export default function GameScreen() {
         onPress: async () => {
           setSaving(true);
           try {
-            await api.library.removeItem(item.gameId);
+            const result = await runOrQueue({ kind: 'library.remove', gameId: item.gameId });
             // Primero se vuelve, así no se ve "no está en tu ludoteca" durante la animación.
             router.back();
-            setTimeout(() => removeLibraryItem(item.gameId), 400);
+            if (result === 'sent') setTimeout(() => removeLibraryItem(item.gameId), 400);
           } catch (e) {
             setActionError(e instanceof Error ? e.message : 'No se pudo quitar.');
             setSaving(false);
@@ -111,7 +114,8 @@ export default function GameScreen() {
         <Image
           source={{ uri: game.imageUrl }}
           style={[styles.cover, { backgroundColor: c.border }]}
-          resizeMode="contain"
+          contentFit="contain"
+          cachePolicy="disk"
           accessibilityLabel={`Portada de ${game.name}`}
         />
       ) : null}

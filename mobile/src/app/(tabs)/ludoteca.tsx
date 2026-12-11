@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Card } from '@/components/card';
+import { OfflineBanner } from '@/components/offline-banner';
 import { Chip } from '@/components/chip';
 import { GameThumb } from '@/components/game-thumb';
 import { ErrorBanner, LoadingState, MessageState } from '@/components/states';
@@ -70,6 +71,7 @@ export default function LibraryScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.brand} />}
         ListHeaderComponent={
           <View style={styles.header}>
+            <OfflineBanner />
             {error ? <ErrorBanner message={error} /> : null}
             <TextInput
               accessibilityLabel="Buscar en la ludoteca"

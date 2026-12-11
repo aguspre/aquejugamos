@@ -1,7 +1,8 @@
 import type { ApiSessionListItem } from '@aquejugamos/shared/api-types';
 import { router } from 'expo-router';
-import { FlatList, RefreshControl, StyleSheet, Text } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Card } from '@/components/card';
+import { OfflineBanner } from '@/components/offline-banner';
 import { ErrorBanner, LoadingState, MessageState } from '@/components/states';
 import { api } from '@/lib/api';
 import { formatDateTime, SESSION_STATUS_LABEL } from '@/lib/format';
@@ -23,9 +24,13 @@ function upcoming(sessions: ApiSessionListItem[]): ApiSessionListItem[] {
 
 export default function SessionsScreen() {
   const c = usePalette();
-  const { data, error, loading, refreshing, refresh } = useRemoteData(async () =>
-    upcoming((await api.sessions.list()).sessions),
+  // Se guarda la lista completa: "próximas" se calcula al mostrar, así sirve también otro día sin conexión.
+  const { data: all, error, loading, refreshing, refresh } = useRemoteData(
+    async () => (await api.sessions.list()).sessions,
+    [],
+    { cacheKey: 'sessions' },
   );
+  const data = all ? upcoming(all) : null;
 
   if (loading) return <LoadingState />;
   if (error && !data) {
@@ -37,7 +42,12 @@ export default function SessionsScreen() {
       data={data ?? []}
       keyExtractor={(s) => s.id}
       contentContainerStyle={styles.list}
-      ListHeaderComponent={error ? <ErrorBanner message={error} /> : undefined}
+      ListHeaderComponent={
+        <View style={styles.header}>
+          <OfflineBanner />
+          <ErrorBanner message={error} />
+        </View>
+      }
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.brand} />}
       ListEmptyComponent={
         <MessageState title="No hay juntadas próximas" detail="Las que se armen en tus grupos van a aparecer acá." />
@@ -63,6 +73,7 @@ export default function SessionsScreen() {
 
 const styles = StyleSheet.create({
   list: { padding: 16, gap: 12, flexGrow: 1 },
+  header: { gap: 8 },
   meta: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
   title: { fontSize: 17, fontWeight: '700' },
 });

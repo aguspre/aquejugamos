@@ -33,6 +33,8 @@ export interface UpdateProfileInput {
 }
 
 export interface CreatePlayLogInput {
+  /** UUID generado en el celu: si se reintenta, el backend no duplica la partida. */
+  id?: string;
   groupId?: string | null;
   sessionId?: string | null;
   gameId?: string;

@@ -28,7 +28,9 @@ export async function playLogRoutes(app: FastifyInstance): Promise<void> {
 
   app.post('/', async (request, reply) => {
     const input = createPlayLogSchema.parse(request.body);
-    const playLog = await createPlayLog(request.user.sub, input);
+    const { playLog, created } = await createPlayLog(request.user.sub, input);
+    // Un reintento de la app sin conexión no vuelve a avisar.
+    if (!created) return reply.status(200).send({ playLog });
     await notifyPlayLogCreated(playLog.id, request.user.sub);
     return reply.status(201).send({ playLog });
   });

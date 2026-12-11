@@ -1,8 +1,10 @@
 import type { ApiGroup, ApiGroupGame } from '@aquejugamos/shared/api-types';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { randomUUID } from 'expo-crypto';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,6 +20,8 @@ import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { useLibrary } from '@/lib/library';
+import { fetchWithCache } from '@/lib/offline/cache';
+import { runOrQueue } from '@/lib/offline/outbox';
 import { usePalette } from '@/lib/theme';
 import { useRemoteData } from '@/lib/useRemoteData';
 
@@ -50,7 +54,7 @@ export default function LogPlayScreen() {
   const { profile } = useAuth();
   const library = useLibrary();
 
-  const groupsData = useRemoteData(async () => (await api.groups.list()).groups);
+  const groupsData = useRemoteData(async () => (await api.groups.list()).groups, [], { cacheKey: 'groups' });
   const groups = groupsData.data ?? [];
   const [groupId, setGroupId] = useState<string | null>(null);
   const group: ApiGroup | undefined = groups.find((g) => g.id === groupId);
@@ -65,6 +69,8 @@ export default function LogPlayScreen() {
   const [notes, setNotes] = useState('');
   const [players, setPlayers] = useState<Record<string, PlayerDraft>>({});
   const [saving, setSaving] = useState(false);
+  // Frena el doble toque antes de que `saving` llegue a renderizarse.
+  const savingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   // Con un solo grupo, se elige solo.
@@ -86,10 +92,10 @@ export default function LogPlayScreen() {
       setGames(null);
       setGamesError(null);
       const requestedGroup = group.id;
-      api.groups
-        .listGames(requestedGroup)
-        .then((res) => {
-          if (initializedGroup.current === requestedGroup) setGames(res.games);
+      // Sin conexión se usan los juegos guardados la última vez que se abrió el grupo.
+      fetchWithCache(`groupGames:${requestedGroup}`, async () => (await api.groups.listGames(requestedGroup)).games)
+        .then((list) => {
+          if (initializedGroup.current === requestedGroup) setGames(list);
         })
         .catch((e: unknown) => {
           if (initializedGroup.current === requestedGroup) {
@@ -132,7 +138,7 @@ export default function LogPlayScreen() {
     });
 
   const submit = async () => {
-    if (saving) return;
+    if (savingRef.current) return;
     if (!group) return setError('Elegí el grupo.');
     if (!gameId || !selectedGameName) return setError('Elegí el juego.');
     if (selectedPlayers.length === 0) return setError('Marcá al menos un jugador.');
@@ -152,20 +158,46 @@ export default function LogPlayScreen() {
       isWinner: p.isWinner,
     }));
 
+    const names = new Map(group.members.map((m) => [m.user.id, m.user.displayName]));
+    const thumbnailUrl =
+      games?.find((g) => g.id === gameId)?.thumbnailUrl ??
+      library.items?.find((i) => i.gameId === gameId)?.game.thumbnailUrl ??
+      null;
+
+    savingRef.current = true;
     setSaving(true);
     setError(null);
     try {
-      await api.playLogs.create({
-        groupId: group.id,
-        gameId,
-        playedAt: dateForOffset(daysAgo).toISOString(),
-        durationMinutes: minutes,
-        notes: notes.trim() || null,
-        players: parsedPlayers,
+      // El id se genera acá: si se reintenta sin conexión, el backend no la duplica.
+      const result = await runOrQueue({
+        kind: 'playLog.create',
+        input: {
+          id: randomUUID(),
+          groupId: group.id,
+          gameId,
+          playedAt: dateForOffset(daysAgo).toISOString(),
+          durationMinutes: minutes,
+          notes: notes.trim() || null,
+          players: parsedPlayers,
+        },
+        preview: {
+          gameName: selectedGameName,
+          thumbnailUrl,
+          groupName: group.name,
+          players: parsedPlayers.map((p) => ({
+            displayName: names.get(p.userId) ?? 'Jugador',
+            score: p.score,
+            isWinner: p.isWinner,
+          })),
+        },
       });
+      if (result === 'queued') {
+        Alert.alert('Partida guardada', 'Quedó guardada en el celu y se manda sola cuando vuelva la conexión.');
+      }
       router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo registrar la partida.');
+      savingRef.current = false;
       setSaving(false);
     }
   };

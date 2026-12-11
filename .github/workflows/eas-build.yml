@@ -1,0 +1,87 @@
+# Build de la app mobile en EAS (Expo) disparado desde GitHub.
+#
+# Cuándo corre:
+# - Al abrir, reabrir o marcar como lista una PR hacia las ramas de `branches`
+#   que toque la app (mobile/, packages/shared/ o el lockfile). Las PRs en borrador no.
+# - Al ponerle la etiqueta `eas-build` a una PR (sirve para pedir otro build después de nuevos commits).
+# - A mano desde la pestaña Actions ("Run workflow"), eligiendo rama y perfil.
+#
+# No corre en cada commit de la PR a propósito: el plan gratis de EAS tiene pocos builds por mes.
+# El job solo dispara el build (--no-wait) y comenta el link en la PR; el build sigue en expo.dev.
+#
+# Requiere el secret EXPO_TOKEN en GitHub (Settings > Secrets and variables > Actions),
+# con un token personal de expo.dev (Account settings > Access tokens).
+name: EAS build (Android)
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, labeled]
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'packages/shared/**'
+      - 'package-lock.json'
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Perfil de eas.json'
+        type: choice
+        options: [preview, development, production]
+        default: preview
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: eas-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Disparar build en EAS
+    runs-on: ubuntu-latest
+    # En PRs: no en borradores, y si el evento es una etiqueta, solo la de build.
+    # Las PRs desde forks no tienen acceso al secret, así que tampoco corren.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.draft == false &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       (github.event.action != 'labeled' || github.event.label.name == 'eas-build'))
+    env:
+      PROFILE: ${{ inputs.profile || 'preview' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Expo y EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Disparar build
+        id: build
+        working-directory: mobile
+        run: |
+          eas build --platform android --profile "$PROFILE" --non-interactive --no-wait --json > build.json
+          cat build.json
+          echo "url=https://expo.dev/accounts/tallmeeple/projects/a-que-jugamos/builds/$(jq -r '.[0].id' build.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Comentar el link en la PR
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          URL: ${{ steps.build.outputs.url }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" \
+            --body "Build de Android (perfil \`$PROFILE\`) disparado en EAS para \`${SHA:0:7}\`: $URL"

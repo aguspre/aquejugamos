@@ -1,4 +1,5 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { StyleSheet, Text, View } from 'react-native';
 import { usePalette } from '@/lib/theme';
 
 /** Portada chica del juego; si no hay imagen, la inicial sobre el color de marca. */
@@ -6,7 +7,15 @@ export function GameThumb({ uri, name, size = 56 }: { uri: string | null; name: 
   const c = usePalette();
   const box = { width: size, height: size, borderRadius: 10 };
   if (uri) {
-    return <Image source={{ uri }} style={[box, { backgroundColor: c.border }]} accessibilityIgnoresInvertColors />;
+    // expo-image guarda la portada en disco: se sigue viendo sin conexión.
+    return (
+      <Image
+        source={{ uri }}
+        style={[box, { backgroundColor: c.border }]}
+        cachePolicy="disk"
+        accessibilityIgnoresInvertColors
+      />
+    );
   }
   return (
     <View style={[box, styles.placeholder, { backgroundColor: c.brand }]}>
