@@ -20,10 +20,14 @@ import { DesignSystemPreview } from './pages/DesignSystemPreview';
 import { GroupsPage } from './pages/GroupsPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { LibraryPage } from './pages/LibraryPage';
+import { PublicSalePage } from './pages/PublicSalePage';
+import { PublicWishlistPage } from './pages/PublicWishlistPage';
+import { SaleCatalogPage } from './pages/SaleCatalogPage';
 import { SessionRoomPage } from './pages/SessionRoomPage';
 import { SessionsHubPage } from './pages/SessionsHubPage';
 import { StatusMonitorPage } from './pages/StatusMonitorPage';
 import { WelcomePage } from './pages/WelcomePage';
+import { WishlistPage } from './pages/WishlistPage';
 
 function RootRoute() {
   const { isAuthenticated, isGuestSession, loading } = useAuth();
@@ -186,11 +190,17 @@ export function App() {
             {/* Permanent recurring session series link */}
             <Route path="/s/:shareToken" element={<SeriesInviteRoute />} />
 
+            {/* Links públicos de la ludoteca (no requieren cuenta) */}
+            <Route path="/venta/:token" element={<PublicSalePage />} />
+            <Route path="/wishlist/:token" element={<PublicWishlistPage />} />
+
             {/* Main application routes inside AppShell */}
             <Route element={<AppShellLayout />}>
               <Route path="/sessions" element={<SessionsHubPage />} />
               <Route path="/sessions/:id" element={<SessionRoomPage />} />
               <Route path="/library" element={<LibraryPage />} />
+              <Route path="/library/wishlist" element={<WishlistPage />} />
+              <Route path="/library/sale" element={<SaleCatalogPage />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/groups" element={<GroupsPage />} />
               <Route path="/status" element={<StatusMonitorPage />} />

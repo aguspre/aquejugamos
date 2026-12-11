@@ -1,10 +1,28 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, UserGameStatus } from '@prisma/client';
 import { prisma } from '../../config/prisma.js';
-import { notFound } from '../../utils/errors.js';
+import { badRequest, notFound } from '../../utils/errors.js';
 import type { ListLibraryQuery, UpdateLibraryItemInput } from './library.schemas.js';
 
 function decimalToNumber(value: Prisma.Decimal | null | undefined): number | null {
   return value !== null && value !== undefined ? Number(value) : null;
+}
+
+function serializeSaleFields(entry: {
+  forSale: boolean;
+  salePrice: Prisma.Decimal | null;
+  saleCurrency: string;
+  saleCondition: string | null;
+  saleNotes: string | null;
+  saleListedAt: Date | null;
+}) {
+  return {
+    forSale: entry.forSale,
+    salePrice: decimalToNumber(entry.salePrice),
+    saleCurrency: entry.saleCurrency,
+    saleCondition: entry.saleCondition,
+    saleNotes: entry.saleNotes,
+    saleListedAt: entry.saleListedAt,
+  };
 }
 
 export async function listUserLibrary(userId: string, filters: ListLibraryQuery) {
@@ -63,7 +81,8 @@ export async function listUserLibrary(userId: string, filters: ListLibraryQuery)
     relationLoadStrategy: 'join',
     where: {
       userId,
-      ...(filters.status ? { status: filters.status } : {}),
+      // La wishlist vive en wishlist_items: se ignoran filas legadas con ese estado.
+      status: filters.status ?? { not: UserGameStatus.wishlist },
       game: gameFilters,
     },
     select: {
@@ -72,6 +91,12 @@ export async function listUserLibrary(userId: string, filters: ListLibraryQuery)
       personalRating: true,
       notes: true,
       language: true,
+      forSale: true,
+      salePrice: true,
+      saleCurrency: true,
+      saleCondition: true,
+      saleNotes: true,
+      saleListedAt: true,
       updatedAt: true,
       game: {
         select: {
@@ -108,6 +133,7 @@ export async function listUserLibrary(userId: string, filters: ListLibraryQuery)
     personalRating: decimalToNumber(entry.personalRating),
     notes: entry.notes,
     language: entry.language,
+    ...serializeSaleFields(entry),
     updatedAt: entry.updatedAt,
     game: {
       id: entry.game.id,
@@ -138,12 +164,26 @@ export async function updateUserLibraryItem(
 ) {
   const existing = await prisma.userGame.findUnique({
     where: { userId_gameId: { userId, gameId } },
-    select: { gameId: true },
+    select: { gameId: true, status: true, forSale: true },
   });
 
   if (!existing) {
     throw notFound('Ese juego no se encuentra en tu ludoteca', 'LIBRARY_ITEM_NOT_FOUND');
   }
+
+  // Solo los juegos que tenés ("Lo tengo") pueden estar en venta; si el juego
+  // deja de estar en tu colección, sale automáticamente del catálogo.
+  const nextStatus = input.status ?? existing.status;
+  if (input.forSale === true && nextStatus !== UserGameStatus.owned) {
+    throw badRequest(
+      'Solo podés vender juegos que tenés en tu colección',
+      undefined,
+      'SALE_REQUIRES_OWNED',
+    );
+  }
+  const nextForSale =
+    nextStatus !== UserGameStatus.owned ? false : (input.forSale ?? existing.forSale);
+  const forSaleChanged = nextForSale !== existing.forSale;
 
   const ratingDecimal =
     input.personalRating !== undefined
@@ -159,6 +199,18 @@ export async function updateUserLibraryItem(
       ...(ratingDecimal !== undefined ? { personalRating: ratingDecimal } : {}),
       ...(input.notes !== undefined ? { notes: input.notes } : {}),
       ...(input.language !== undefined ? { language: input.language } : {}),
+      ...(forSaleChanged
+        ? { forSale: nextForSale, saleListedAt: nextForSale ? new Date() : null }
+        : {}),
+      ...(input.salePrice !== undefined
+        ? {
+            salePrice:
+              input.salePrice !== null ? new Prisma.Decimal(input.salePrice.toFixed(2)) : null,
+          }
+        : {}),
+      ...(input.saleCurrency !== undefined ? { saleCurrency: input.saleCurrency } : {}),
+      ...(input.saleCondition !== undefined ? { saleCondition: input.saleCondition } : {}),
+      ...(input.saleNotes !== undefined ? { saleNotes: input.saleNotes } : {}),
     },
   });
 
@@ -168,6 +220,7 @@ export async function updateUserLibraryItem(
     personalRating: decimalToNumber(updated.personalRating),
     notes: updated.notes,
     language: updated.language,
+    ...serializeSaleFields(updated),
     updatedAt: updated.updatedAt,
   };
 }

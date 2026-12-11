@@ -13,6 +13,8 @@ import { playLogRoutes } from './modules/play-logs/play-logs.routes.js';
 import { sessionRoutes } from './modules/sessions/sessions.routes.js';
 import { statusRoutes } from './modules/status/status.routes.js';
 import { registerTelemetryAndCompression } from './telemetry/fastifyPlugin.js';
+import { publicRoutes, shareRoutes } from './modules/sharing/sharing.routes.js';
+import { wishlistRoutes } from './modules/wishlist/wishlist.routes.js';
 import { isAppError } from './utils/errors.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
@@ -157,6 +159,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(groupRoutes, { prefix: '/api/groups' });
   await app.register(sessionRoutes, { prefix: '/api/sessions' });
   await app.register(playLogRoutes, { prefix: '/api/play-logs' });
+  await app.register(wishlistRoutes, { prefix: '/api/wishlist' });
+  await app.register(shareRoutes, { prefix: '/api/share' });
+  await app.register(publicRoutes, { prefix: '/api/public' });
 
   return app;
 }

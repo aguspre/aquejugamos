@@ -502,7 +502,7 @@ export const MOCK_PERSONAL_LIBRARY: LibraryGameItem[] = [
   },
   {
     ...getGame('g-root'),
-    status: 'wishlist',
+    status: 'previously_owned',
     notes: 'Pendiente para cuando seamos exactamente 4 con ganas de guerra.',
   },
 ];

@@ -2,10 +2,18 @@ import type {
   GroupRole,
   ProposalStatus,
   RecurrenceFrequency,
+  PublicOwner,
+  PublicSaleItem,
+  PublicWishlistItem,
   RsvpStatus,
+  SaleCondition,
   SessionStatus,
+  ShareKind,
+  StoreLinkPreview,
   UserGameStatus,
   VotingMode,
+  WishlistItem,
+  WishlistPriority,
 } from '../types/domain';
 import { apiRequest } from './client';
 import type { GameLanguage } from '../utils/gameLanguage';
@@ -333,6 +341,11 @@ export const libraryApi = {
       personalRating?: number | null;
       notes?: string | null;
       language?: GameLanguage | null;
+      forSale?: boolean;
+      salePrice?: number | null;
+      saleCurrency?: string;
+      saleCondition?: SaleCondition | null;
+      saleNotes?: string | null;
     },
   ) =>
     apiRequest<{ item: { gameId: string; status: UserGameStatus; notes: string | null; language: string | null } }>(
@@ -345,6 +358,60 @@ export const libraryApi = {
 
   removeItem: (gameId: string) =>
     apiRequest<void>(`/api/library/${gameId}`, { method: 'DELETE' }),
+};
+
+export interface WishlistItemInput {
+  bggId?: number | null;
+  title?: string;
+  imageUrl?: string | null;
+  storeUrl?: string | null;
+  storeName?: string | null;
+  price?: number | null;
+  currency?: string;
+  priority?: WishlistPriority;
+  notes?: string | null;
+}
+
+export const wishlistApi = {
+  list: () => apiRequest<{ items: WishlistItem[]; total: number }>('/api/wishlist'),
+
+  create: (payload: WishlistItemInput) =>
+    apiRequest<{ item: WishlistItem }>('/api/wishlist', { method: 'POST', body: payload }),
+
+  update: (id: string, payload: WishlistItemInput) =>
+    apiRequest<{ item: WishlistItem }>(`/api/wishlist/${id}`, { method: 'PATCH', body: payload }),
+
+  remove: (id: string) => apiRequest<void>(`/api/wishlist/${id}`, { method: 'DELETE' }),
+
+  acquire: (id: string) =>
+    apiRequest<{ gameId: string; title: string }>(`/api/wishlist/${id}/acquire`, {
+      method: 'POST',
+    }),
+
+  previewLink: (url: string) =>
+    apiRequest<{ preview: StoreLinkPreview }>('/api/wishlist/link-preview', {
+      method: 'POST',
+      body: { url },
+      timeoutMs: 25_000,
+    }),
+};
+
+export const shareApi = {
+  get: () => apiRequest<{ links: Record<ShareKind, string | null> }>('/api/share'),
+  rotate: (kind: ShareKind) =>
+    apiRequest<{ kind: ShareKind; token: string }>(`/api/share/${kind}`, { method: 'POST' }),
+  disable: (kind: ShareKind) => apiRequest<void>(`/api/share/${kind}`, { method: 'DELETE' }),
+};
+
+export const publicApi = {
+  sale: (token: string) =>
+    apiRequest<{ owner: PublicOwner; items: PublicSaleItem[] }>(
+      `/api/public/sale/${encodeURIComponent(token)}`,
+    ),
+  wishlist: (token: string) =>
+    apiRequest<{ owner: PublicOwner; items: PublicWishlistItem[] }>(
+      `/api/public/wishlist/${encodeURIComponent(token)}`,
+    ),
 };
 
 export const groupsApi = {
