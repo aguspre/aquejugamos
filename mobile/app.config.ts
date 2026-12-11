@@ -15,7 +15,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   return {
     ...config,
     name: '¿A qué jugamos?',
-    slug: 'aquejugamos',
+    // Deben coincidir con el proyecto en expo.dev (tallmeeple/a-que-jugamos).
+    owner: 'tallmeeple',
+    slug: 'a-que-jugamos',
     version: '0.1.0',
     orientation: 'portrait',
     icon: './assets/images/icon.png',
