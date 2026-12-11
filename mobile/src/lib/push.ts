@@ -4,17 +4,22 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { api } from './api';
 import { EAS_PROJECT_ID } from './config';
+import { firebaseAuth } from './firebase';
 
 const STORED_TOKEN_KEY = 'aquejugamos_push_token';
 
-// Con la app abierta, los avisos también se muestran.
+// Con la app abierta, los avisos también se muestran, salvo que no haya sesión
+// (p. ej. se cerró sesión sin red y el backend todavía no dio de baja el token).
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async () => {
+    const show = Boolean(firebaseAuth.currentUser);
+    return {
+      shouldShowBanner: show,
+      shouldShowList: show,
+      shouldPlaySound: show,
+      shouldSetBadge: false,
+    };
+  },
 });
 
 export type PushRegistrationResult =
@@ -39,6 +44,8 @@ export async function registerForPush(): Promise<PushRegistrationResult> {
       name: 'Juntadas y partidas',
       importance: Notifications.AndroidImportance.HIGH,
       lightColor: '#1E4D3B',
+      // En la pantalla bloqueada no se muestra el contenido del aviso.
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
     });
   }
 

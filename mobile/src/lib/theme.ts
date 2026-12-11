@@ -10,7 +10,7 @@ const light = {
   muted: '#5E665F',
   border: '#E2DED5',
   danger: '#B4412B',
-  accent: '#C85A32',
+  accent: '#A84A27',
 };
 
 const dark: typeof light = {

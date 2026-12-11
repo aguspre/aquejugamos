@@ -1,7 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
 import { Card } from '@/components/card';
-import { LoadingState, MessageState } from '@/components/states';
+import { ErrorBanner, LoadingState, MessageState } from '@/components/states';
 import { api } from '@/lib/api';
 import { formatDateTime, SESSION_STATUS_LABEL } from '@/lib/format';
 import { usePalette } from '@/lib/theme';
@@ -31,6 +31,7 @@ export default function SessionDetailScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.brand} />}
     >
       <Stack.Screen options={{ title: session.title }} />
+      <ErrorBanner message={error} />
       <Card>
         <Text style={[styles.meta, { color: c.accent }]}>
           {SESSION_STATUS_LABEL[session.status] ?? session.status} · {session.groupName}

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getApp, getApps, initializeApp } from 'firebase/app';
+import { FirebaseError, getApp, getApps, initializeApp } from 'firebase/app';
 import * as FirebaseAuth from 'firebase/auth';
 import { getAuth, initializeAuth, type Auth, type Persistence } from 'firebase/auth';
 import { FIREBASE_CONFIG } from './config';
@@ -15,12 +15,19 @@ const { getReactNativePersistence } = FirebaseAuth as unknown as {
 const app = getApps().length > 0 ? getApp() : initializeApp(FIREBASE_CONFIG);
 
 function createAuth(): Auth {
+  if (typeof getReactNativePersistence !== 'function') {
+    // Sin esto la sesión no se guardaría y habría que loguearse en cada arranque.
+    throw new Error('Firebase Auth no cargó el build de React Native');
+  }
   try {
     // La sesión queda guardada en el dispositivo: la app abre logueada aunque no haya red.
     return initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
-  } catch {
-    // initializeAuth falla si ya se inicializó (p. ej. con recarga en caliente).
-    return getAuth(app);
+  } catch (error) {
+    // Solo se tolera que ya esté inicializado (p. ej. con recarga en caliente).
+    if (error instanceof FirebaseError && error.code === 'auth/already-initialized') {
+      return getAuth(app);
+    }
+    throw error;
   }
 }
 

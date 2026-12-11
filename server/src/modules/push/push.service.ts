@@ -140,7 +140,11 @@ export async function sendPushToUsers(
     );
 
     if (invalidTokens.length > 0) {
-      await prisma.pushDevice.deleteMany({ where: { token: { in: invalidTokens } } });
+      try {
+        await prisma.pushDevice.deleteMany({ where: { token: { in: invalidTokens } } });
+      } catch (error) {
+        console.warn('[push] No se pudieron borrar tokens inválidos:', (error as Error).message);
+      }
     }
 
     return { sent, failed };

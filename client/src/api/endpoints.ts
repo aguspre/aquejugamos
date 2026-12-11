@@ -37,8 +37,6 @@ import type {
 export type { AuthUserResponse, BootstrapResponse, GuestScope } from '@aquejugamos/shared/api-types';
 import type { AuthUserResponse, BootstrapResponse, GuestScope } from '@aquejugamos/shared/api-types';
 
-
-
 export interface BackendRouteMetric {
   key: string;
   method: string;
@@ -154,7 +152,6 @@ export interface InvitePreviewSession {
 }
 
 export type InvitePreview = InvitePreviewGroup | InvitePreviewSession;
-
 
 export interface BggSyncQuota {
   dailyLimit: number;

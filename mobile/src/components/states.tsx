@@ -45,3 +45,22 @@ const styles = StyleSheet.create({
   detail: { fontSize: 14, textAlign: 'center' },
   button: { marginTop: 12, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10 },
 });
+
+/** Aviso chico arriba de una lista cuando falló la última recarga. */
+export function ErrorBanner({ message }: { message: string | null }) {
+  const c = usePalette();
+  if (!message) return null;
+  return (
+    <View
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+      style={[bannerStyles.banner, { borderColor: c.danger, backgroundColor: c.surface }]}
+    >
+      <Text style={{ color: c.danger }}>No se pudo actualizar: {message}</Text>
+    </View>
+  );
+}
+
+const bannerStyles = StyleSheet.create({
+  banner: { borderWidth: 1, borderRadius: 10, padding: 10 },
+});

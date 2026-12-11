@@ -26,6 +26,7 @@ vi.mock('../../../config/env.js', () => ({
 import {
   buildSessionCreatedMessage,
   buildSessionStatusMessage,
+  NOTIFY_BUDGET_MS,
   notifyPlayLogCreated,
   notifySessionCreated,
   notifySessionStatusChanged,
@@ -147,6 +148,12 @@ describe('sendPushToUsers', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('cuenta como fallidos los mensajes sin ticket', async () => {
+    pushDeviceFindManyMock.mockResolvedValue([{ token: TOKEN_A }, { token: TOKEN_B }]);
+    fetchMock.mockResolvedValue(okResponse([{ status: 'ok' }]));
+    expect(await sendPushToUsers([USER], message)).toEqual({ sent: 1, failed: 1 });
+  });
+
   it('no lanza si Expo falla', async () => {
     pushDeviceFindManyMock.mockResolvedValue([{ token: TOKEN_A }]);
     fetchMock.mockRejectedValue(new Error('network'));
@@ -235,6 +242,7 @@ describe('notificaciones', () => {
   it('partida registrada: avisa a los jugadores menos a quien la registró', async () => {
     playLogFindUniqueMock.mockResolvedValue({
       id: LOG,
+      groupId: '66666666-6666-4666-8666-666666666666',
       game: { name: 'Azul' },
       creator: { displayName: 'Agus' },
       players: [{ userId: USER }, { userId: OTHER }],
@@ -248,6 +256,31 @@ describe('notificaciones', () => {
     expect(pushDeviceFindManyMock).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: { in: [OTHER] } } }),
     );
+  });
+
+  it('partida sin grupo: no avisa a nadie', async () => {
+    playLogFindUniqueMock.mockResolvedValue({
+      id: LOG,
+      groupId: null,
+      game: { name: 'Azul' },
+      creator: { displayName: 'Agus' },
+      players: [{ userId: USER }, { userId: OTHER }],
+    });
+    await notifyPlayLogCreated(LOG, USER);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(pushDeviceFindManyMock).not.toHaveBeenCalled();
+  });
+
+  it('respeta el tiempo máximo aunque la base no responda', async () => {
+    vi.useFakeTimers();
+    try {
+      playLogFindUniqueMock.mockReturnValue(new Promise(() => {}));
+      const pending = notifyPlayLogCreated(LOG, USER);
+      await vi.advanceTimersByTimeAsync(NOTIFY_BUDGET_MS);
+      await expect(pending).resolves.toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('no lanza si la consulta falla', async () => {

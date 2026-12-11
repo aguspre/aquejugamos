@@ -23,10 +23,10 @@ function RootNavigator() {
     if (signedIn) registerForPush().catch(() => {});
   }, [signedIn]);
 
-  useNotificationNavigation(signedIn);
+  useNotificationNavigation(signedIn && !initializing);
 
-  if (initializing) return null;
-
+  // El Stack se monta siempre (el splash lo tapa mientras se restaura la sesión),
+  // así la navegación desde un aviso tiene dónde caer.
   return (
     <Stack
       screenOptions={{

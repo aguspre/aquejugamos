@@ -82,7 +82,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    await unregisterFromPush();
+    // La baja del dispositivo no puede trabar el cierre de sesión si no hay red.
+    await Promise.race([unregisterFromPush(), new Promise((r) => setTimeout(r, 3000))]);
     await firebaseSignOut(firebaseAuth);
   }, []);
 

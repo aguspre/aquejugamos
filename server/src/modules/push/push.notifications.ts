@@ -20,11 +20,27 @@ export function formatSessionDate(date: Date): string {
   return DATE_FORMAT.format(date);
 }
 
+/**
+ * Tope total para armar y mandar un aviso. Se espera antes de responder
+ * (en Vercel no se puede trabajar después), así que acota la latencia agregada.
+ */
+export const NOTIFY_BUDGET_MS = 3000;
+
 async function safely(task: () => Promise<void>): Promise<void> {
-  try {
-    await task();
-  } catch (error) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const budget = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      console.warn('[push] El aviso superó el tiempo máximo; se sigue sin esperarlo');
+      resolve();
+    }, NOTIFY_BUDGET_MS);
+  });
+  const work = task().catch((error: unknown) => {
     console.warn('[push] No se pudo armar el aviso:', (error as Error).message);
+  });
+  try {
+    await Promise.race([work, budget]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -132,13 +148,19 @@ export async function notifySessionStatusChanged(
   });
 }
 
-/** Partida registrada: a los jugadores con cuenta, menos quien la registró. */
+/**
+ * Partida registrada: a los jugadores con cuenta, menos quien la registró.
+ * Solo si la partida es de un grupo: ahí el backend ya validó que todos los
+ * jugadores son miembros. Una partida sin grupo acepta cualquier usuario y
+ * no debe servir para mandar avisos a desconocidos.
+ */
 export async function notifyPlayLogCreated(playLogId: string, actorId: string): Promise<void> {
   await safely(async () => {
     const playLog = await prisma.playLog.findUnique({
       where: { id: playLogId },
       select: {
         id: true,
+        groupId: true,
         game: { select: { name: true } },
         creator: { select: { displayName: true } },
         players: {
@@ -147,7 +169,7 @@ export async function notifyPlayLogCreated(playLogId: string, actorId: string): 
         },
       },
     });
-    if (!playLog) return;
+    if (!playLog?.groupId) return;
     const recipients = playLog.players
       .map((p) => p.userId)
       .filter((id) => id !== actorId);

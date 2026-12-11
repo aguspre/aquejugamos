@@ -1,6 +1,6 @@
 import { FlatList, RefreshControl, StyleSheet, Text } from 'react-native';
 import { Card } from '@/components/card';
-import { LoadingState, MessageState } from '@/components/states';
+import { ErrorBanner, LoadingState, MessageState } from '@/components/states';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { usePalette } from '@/lib/theme';
@@ -22,6 +22,7 @@ export default function HistoryScreen() {
       data={data ?? []}
       keyExtractor={(p) => p.id}
       contentContainerStyle={styles.list}
+      ListHeaderComponent={error ? <ErrorBanner message={error} /> : undefined}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.brand} />}
       ListEmptyComponent={<MessageState title="Todavía no hay partidas registradas" />}
       renderItem={({ item }) => {

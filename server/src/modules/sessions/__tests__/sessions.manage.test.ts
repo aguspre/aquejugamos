@@ -56,6 +56,7 @@ import {
   listUserSessions,
   updateSession,
   updateSessionStatus,
+  updateSessionStatusWithChange,
 } from '../sessions.service.js';
 
 const SESSION_ID = '11111111-1111-4111-8111-111111111111';
@@ -321,6 +322,23 @@ describe('deleteSession', () => {
 describe('updateSessionStatus (FOR UPDATE y máquina de estados)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('informa si el estado cambió (para no repetir avisos push)', async () => {
+    queryRawMock.mockResolvedValueOnce([
+      { id: SESSION_ID, group_id: GROUP_ID, host_id: HOST_ID, status: SessionStatus.voting },
+    ]);
+    groupMemberFindUniqueMock.mockResolvedValue({ role: GroupRole.admin });
+    const same = await updateSessionStatusWithChange(HOST_ID, SESSION_ID, SessionStatus.voting);
+    expect(same).toEqual({ sessionPatch: { id: SESSION_ID, status: SessionStatus.voting }, changed: false });
+    expect(sessionUpdateMock).not.toHaveBeenCalled();
+
+    queryRawMock.mockResolvedValueOnce([
+      { id: SESSION_ID, group_id: GROUP_ID, host_id: HOST_ID, status: SessionStatus.voting },
+    ]);
+    sessionUpdateMock.mockResolvedValue({ id: SESSION_ID });
+    const changed = await updateSessionStatusWithChange(HOST_ID, SESSION_ID, SessionStatus.locked);
+    expect(changed.changed).toBe(true);
   });
 
   it('bloquea transiciones desde completed con 400 SESSION_CLOSED', async () => {

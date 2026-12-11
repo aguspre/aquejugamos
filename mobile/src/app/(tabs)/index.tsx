@@ -2,16 +2,22 @@ import type { ApiSessionListItem } from '@aquejugamos/shared/api-types';
 import { router } from 'expo-router';
 import { FlatList, RefreshControl, StyleSheet, Text } from 'react-native';
 import { Card } from '@/components/card';
-import { LoadingState, MessageState } from '@/components/states';
+import { ErrorBanner, LoadingState, MessageState } from '@/components/states';
 import { api } from '@/lib/api';
 import { formatDateTime, SESSION_STATUS_LABEL } from '@/lib/format';
 import { usePalette } from '@/lib/theme';
 import { useRemoteData } from '@/lib/useRemoteData';
 
-/** Próximas juntadas: las que no terminaron, de la más cercana a la más lejana. */
+/**
+ * Próximas juntadas: las que no terminaron ni se cancelaron y son de hoy en
+ * adelante, de la más cercana a la más lejana.
+ */
 function upcoming(sessions: ApiSessionListItem[]): ApiSessionListItem[] {
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
   return sessions
     .filter((s) => s.status !== 'completed' && s.status !== 'cancelled')
+    .filter((s) => new Date(s.scheduledAt) >= startOfToday)
     .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
 }
 
@@ -31,6 +37,7 @@ export default function SessionsScreen() {
       data={data ?? []}
       keyExtractor={(s) => s.id}
       contentContainerStyle={styles.list}
+      ListHeaderComponent={error ? <ErrorBanner message={error} /> : undefined}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.brand} />}
       ListEmptyComponent={
         <MessageState title="No hay juntadas próximas" detail="Las que se armen en tus grupos van a aparecer acá." />

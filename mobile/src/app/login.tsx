@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -8,6 +8,7 @@ import {
   Text,
   TextInput,
   View,
+  type TextInputInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { describeAuthError, useAuth } from '@/context/auth';
@@ -19,9 +20,11 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const passwordRef = useRef<TextInputInstance>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
 
   const onSubmit = async () => {
+    if (busy) return;
     if (!email.trim() || !password) {
       setMessage({ text: 'Completá email y contraseña.', error: true });
       return;
@@ -38,15 +41,19 @@ export default function LoginScreen() {
   };
 
   const onReset = async () => {
+    if (busy) return;
     if (!email.trim()) {
       setMessage({ text: 'Escribí tu email para recuperar la contraseña.', error: true });
       return;
     }
+    setBusy(true);
     try {
       await resetPassword(email);
       setMessage({ text: 'Te mandamos un email para elegir una contraseña nueva.', error: false });
     } catch (error) {
       setMessage({ text: describeAuthError(error), error: true });
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -66,7 +73,11 @@ export default function LoginScreen() {
 
           <TextInput
             style={inputStyle}
+            accessibilityLabel="Email"
             placeholder="Email"
+            returnKeyType="next"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+            submitBehavior="submit"
             placeholderTextColor={c.muted}
             autoCapitalize="none"
             autoComplete="email"
@@ -76,8 +87,11 @@ export default function LoginScreen() {
             onChangeText={setEmail}
           />
           <TextInput
+            ref={passwordRef}
             style={inputStyle}
+            accessibilityLabel="Contraseña"
             placeholder="Contraseña"
+            returnKeyType="go"
             placeholderTextColor={c.muted}
             secureTextEntry
             autoComplete="password"
@@ -88,11 +102,18 @@ export default function LoginScreen() {
           />
 
           {message ? (
-            <Text style={{ color: message.error ? c.danger : c.brand }}>{message.text}</Text>
+            <Text
+              accessibilityRole={message.error ? 'alert' : undefined}
+              accessibilityLiveRegion="polite"
+              style={{ color: message.error ? c.danger : c.brand }}
+            >
+              {message.text}
+            </Text>
           ) : null}
 
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{ disabled: busy, busy }}
             disabled={busy}
             onPress={onSubmit}
             style={[styles.button, { backgroundColor: c.brand, opacity: busy ? 0.7 : 1 }]}
@@ -104,7 +125,7 @@ export default function LoginScreen() {
             )}
           </Pressable>
 
-          <Pressable accessibilityRole="button" onPress={onReset} style={styles.link}>
+          <Pressable accessibilityRole="button" disabled={busy} onPress={onReset} style={styles.link}>
             <Text style={{ color: c.muted }}>Olvidé mi contraseña</Text>
           </Pressable>
         </View>
