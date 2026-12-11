@@ -174,18 +174,21 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
           <p className="text-xs text-ink-muted">
             Es el mismo link; solo cambia cómo se ve la vista previa al compartirlo.
           </p>
+          <span className="sr-only" aria-live="polite">
+            {copied ? `Link ${copied === 'full' ? 'completo' : 'compacto'} copiado` : ''}
+          </span>
           {LINK_FORMATS.map(({ format, label, hint }) => {
             const url = urlFor(format)!;
             return (
               <div
                 key={format}
                 role="group"
-                aria-label={`Link ${label.toLowerCase()}: ${hint}`}
+                aria-labelledby={`share-${kind}-${format}-label`}
                 className="space-y-2 rounded-xl border border-border bg-canvas p-3"
               >
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold text-ink">
+                    <p id={`share-${kind}-${format}-label`} className="text-xs font-bold text-ink">
                       {label}{' '}
                       <span className="font-semibold text-ink-muted">({hint})</span>
                     </p>
@@ -207,6 +210,7 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
                   <button
                     type="button"
                     onClick={() => void share(format)}
+                    aria-label={`Compartir link ${label.toLowerCase()}`}
                     className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-forest-600 px-3 text-sm font-bold text-white hover:bg-forest-700 transition"
                   >
                     <Share2 className="h-4 w-4" aria-hidden="true" />
@@ -215,6 +219,7 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
                   <button
                     type="button"
                     onClick={() => void copy(format)}
+                    aria-label={`Copiar link ${label.toLowerCase()}`}
                     className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-bold text-ink hover:bg-canvas-subtle transition"
                   >
                     {copied === format ? (

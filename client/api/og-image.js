@@ -100,7 +100,7 @@ async function loadCover(url, width, height, signal) {
     const buffer = await readLimited(response, MAX_COVER_BYTES);
     if (!buffer) return null;
 
-    const options = { limitInputPixels: 25_000_000, failOn: 'error', animated: false };
+    const options = { limitInputPixels: 5_000_000, failOn: 'error', animated: false };
     const { format } = await sharp(buffer, options).metadata();
     if (!ALLOWED_FORMATS.has(format)) return null;
 
