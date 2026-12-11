@@ -24,14 +24,30 @@ export function resolveApiBase() {
   ).replace(/\/+$/, '');
 }
 
-function pickCover(kind, item) {
+// Solo bajamos portadas de BGG: las imágenes que carga el usuario en la
+// wishlist pueden apuntar a cualquier host (riesgo de SSRF desde la función).
+const COVER_HOST_RE = /(^|\.)(geekdo-images\.com|geekdo-static\.com)$/i;
+
+export function isAllowedCoverUrl(url) {
+  if (typeof url !== 'string') return false;
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === 'https:' &&
+      !parsed.username &&
+      !parsed.password &&
+      (parsed.port === '' || parsed.port === '443') &&
+      COVER_HOST_RE.test(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function pickCover(item) {
   const game = item?.game;
-  // Preferimos la miniatura de BGG: pesa poco y alcanza para el collage.
-  const candidates =
-    kind === 'sale'
-      ? [game?.thumbnailUrl, game?.imageUrl]
-      : [game?.thumbnailUrl, item?.imageUrl, game?.imageUrl];
-  return candidates.find((url) => typeof url === 'string' && /^https:\/\//i.test(url)) ?? null;
+  // Preferimos la miniatura: pesa poco y alcanza para el collage.
+  return [game?.thumbnailUrl, game?.imageUrl].find(isAllowedCoverUrl) ?? null;
 }
 
 /** Datos mínimos de un link público, o null si no existe o falló el backend. */
@@ -56,7 +72,7 @@ export async function fetchShareData(apiBase, kind, shareToken) {
     const items = Array.isArray(data.items) ? data.items : [];
     const covers = [];
     for (const item of items) {
-      const cover = pickCover(kind, item);
+      const cover = pickCover(item);
       if (cover && !covers.includes(cover)) covers.push(cover);
       if (covers.length >= MAX_COVERS) break;
     }

@@ -7,15 +7,16 @@ import sharp from 'sharp';
 import {
   MAX_COVERS,
   fetchShareData,
+  isAllowedCoverUrl,
   isShareKind,
   resolveApiBase,
-  setShareHeaders,
 } from './_share.js';
 
 const WIDTH = 1200;
 const HEIGHT = 630;
 const PADDING = 56;
-const COVER_TIMEOUT_MS = 3000;
+// Presupuesto total para bajar todas las portadas en paralelo.
+const COVERS_TIMEOUT_MS = 4000;
 const MAX_COVER_BYTES = 3 * 1024 * 1024;
 const JPEG_QUALITY = 80;
 
@@ -58,29 +59,54 @@ function getParams(req) {
   };
 }
 
-/** Baja una portada y la recorta al tamaño de la tarjeta. null si falla. */
-async function loadCover(url, width, height) {
+const ALLOWED_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'avif']);
+
+/** Lee el cuerpo cortando apenas supera el máximo, sin bajarlo entero. */
+async function readLimited(response, maxBytes) {
+  if (!response.body) return null;
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
+}
+
+/** Baja una portada de BGG y la recorta al tamaño de la tarjeta. null si falla. */
+async function loadCover(url, width, height, signal) {
+  if (!isAllowedCoverUrl(url)) return null;
   try {
     const response = await fetch(url, {
       headers: { 'User-Agent': 'AQueJugamos-OGImage/1.0', Accept: 'image/*' },
-      redirect: 'follow',
-      signal: AbortSignal.timeout(COVER_TIMEOUT_MS),
+      // Sin redirects: un 3xx podría llevar fuera de los hosts permitidos.
+      redirect: 'manual',
+      signal,
     });
-    if (!response.ok) return null;
-    const type = response.headers.get('content-type') || '';
-    if (!type.startsWith('image/')) return null;
+    if (response.status !== 200) return null;
     const declared = Number(response.headers.get('content-length'));
     if (declared > MAX_COVER_BYTES) return null;
-    const buffer = Buffer.from(await response.arrayBuffer());
-    if (buffer.length > MAX_COVER_BYTES) return null;
+    const buffer = await readLimited(response, MAX_COVER_BYTES);
+    if (!buffer) return null;
 
-    const jpeg = await sharp(buffer, { limitInputPixels: 25_000_000 })
+    const options = { limitInputPixels: 25_000_000, failOn: 'error', animated: false };
+    const { format } = await sharp(buffer, options).metadata();
+    if (!ALLOWED_FORMATS.has(format)) return null;
+
+    const jpeg = await sharp(buffer, options)
       .resize(width, height, { fit: 'cover', position: 'attention' })
       .jpeg({ quality: 85 })
       .toBuffer();
     return `data:image/jpeg;base64,${jpeg.toString('base64')}`;
   } catch (error) {
-    console.warn('[og-image] portada descartada', url, error?.message);
+    console.warn('[og-image] portada descartada', new URL(url).host, error?.message);
     return null;
   }
 }
@@ -96,9 +122,17 @@ function truncate(text, max) {
 
 export function coverLayout(count) {
   // Una fila con tarjetas altas si hay pocas portadas; si no, grilla de 3x2.
-  return count <= 3
-    ? { columns: count, tileWidth: 200, tileHeight: 300 }
-    : { columns: 3, tileWidth: 200, tileHeight: 240 };
+  if (count <= 3) return { columns: count, tileWidth: 200, tileHeight: 300 };
+  if (count === 4) return { columns: 2, tileWidth: 200, tileHeight: 240 };
+  return { columns: 3, tileWidth: 200, tileHeight: 240 };
+}
+
+// Satori no reduce el texto solo: achicamos según el largo para que el nombre
+// entre en la columna (y wordBreak corta nombres de una sola palabra).
+export function nameFontSize(name) {
+  if (name.length <= 12) return 60;
+  if (name.length <= 20) return 48;
+  return 40;
 }
 
 export function buildImageTree({ kind, ownerName, itemsCount, covers, layout }) {
@@ -171,9 +205,17 @@ export function buildImageTree({ kind, ownerName, itemsCount, covers, layout }) 
     el({ width: WIDTH - 2 * PADDING, height: HEIGHT - 2 * PADDING, alignItems: 'center' }, [
       el({ flexDirection: 'column', flexGrow: 1, flexShrink: 1, minWidth: 0, paddingRight: 40 }, [
         el({ fontSize: 26, fontWeight: 700, color: COLORS.accent, marginBottom: 28 }, '¿A qué jugamos?'),
-        el({ fontSize: 40, fontWeight: 700, color: COLORS.muted, lineHeight: 1.15 }, heading),
+        el({ fontSize: 36, fontWeight: 700, color: COLORS.muted, lineHeight: 1.15 }, heading),
         el(
-          { fontSize: 60, fontWeight: 800, lineHeight: 1.1, marginTop: 6 },
+          {
+            fontSize: nameFontSize(name),
+            fontWeight: 800,
+            lineHeight: 1.1,
+            marginTop: 6,
+            wordBreak: 'break-all',
+            overflow: 'hidden',
+            maxHeight: nameFontSize(name) * 1.1 * 3,
+          },
           name,
         ),
         el(
@@ -189,7 +231,10 @@ export function buildImageTree({ kind, ownerName, itemsCount, covers, layout }) 
           countLabel,
         ),
       ]),
-      el({ flexWrap: 'wrap', width: gridWidth, flexShrink: 0, gap: 18 }, tiles),
+      el(
+        { flexWrap: 'wrap', width: gridWidth, flexShrink: 0, gap: 18, justifyContent: 'center' },
+        tiles,
+      ),
     ]),
   );
 }
@@ -209,12 +254,15 @@ export default async function handler(req, res) {
     const share = await fetchShareData(resolveApiBase(), kind, shareToken);
     if (!share || share.covers.length === 0) return redirectToFallback(res);
 
-    const layout = coverLayout(Math.min(share.covers.length, MAX_COVERS));
+    // Bajamos todas al tamaño más alto y elegimos la grilla con las que
+    // cargaron de verdad; satori recorta con objectFit: 'cover'.
+    const signal = AbortSignal.timeout(COVERS_TIMEOUT_MS);
     const loaded = await Promise.all(
-      share.covers.map((url) => loadCover(url, layout.tileWidth, layout.tileHeight)),
+      share.covers.slice(0, MAX_COVERS).map((url) => loadCover(url, 200, 300, signal)),
     );
     const covers = loaded.filter(Boolean);
     if (covers.length === 0) return redirectToFallback(res);
+    const layout = coverLayout(covers.length);
 
     const svg = await satori(
       buildImageTree({ ...share, covers, layout }),
@@ -225,7 +273,10 @@ export default async function handler(req, res) {
     res.statusCode = 200;
     res.setHeader('Content-Type', 'image/jpeg');
     res.setHeader('Content-Length', String(jpeg.length));
-    setShareHeaders(res);
+    // Cache en el CDN: evita regenerar (y volver a bajar portadas) en cada
+    // request. Si el link se desactiva, a los pocos minutos vuelve la genérica.
+    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300, stale-while-revalidate=600');
+    res.setHeader('X-Robots-Tag', 'noindex');
     if (req.method === 'HEAD') return res.end();
     res.end(jpeg);
   } catch (error) {
