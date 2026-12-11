@@ -2,6 +2,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  // Íconos de marca: deprecados en lucide (se quitan en v1); reemplazar si se actualiza.
   Facebook,
   Link2,
   Link2Off,
@@ -15,7 +16,6 @@ import { shareApi } from '../../api/endpoints';
 import { useAuth } from '../../context/AuthContext';
 import type { ShareKind } from '../../types/domain';
 import { buildPublicShareUrl, type ShareLinkFormat } from '../../utils/sale';
-
 
 interface ShareLinkPanelProps {
   kind: ShareKind;
@@ -70,7 +70,7 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
   // Se muestra el link compacto; el de Facebook es el mismo con ?formato=completo.
   const url = urlFor('compact');
   // wa.me abre la app en el celu y WhatsApp Web en la compu.
-  const whatsappHref = url ? `https://wa.me/?text=${encodeURIComponent(`${shareText} ${url}`)}` : null;
+  const whatsappHref = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${url ?? ''}`)}`;
 
   const run = async (
     kind_: 'rotate' | 'disable',
@@ -118,10 +118,13 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
       if (copiedTimer.current) clearTimeout(copiedTimer.current);
       copiedTimer.current = setTimeout(() => setCopied(null), 2000);
     } catch {
-      setError('No se pudo copiar. Mantené presionado el link para copiarlo.');
+      setError(
+        format === 'full'
+          ? `No se pudo copiar. Copiá este link a mano: ${url}`
+          : 'No se pudo copiar. Mantené presionado el link para copiarlo.',
+      );
     }
   };
-
 
   return (
     <section
@@ -157,7 +160,7 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
             Reintentar
           </button>
         </div>
-      ) : url && whatsappHref ? (
+      ) : url ? (
         <div className="space-y-2.5">
           <div className="flex items-center gap-1 rounded-xl border border-border bg-canvas py-1 pl-3 pr-1">
             <span className="min-w-0 flex-1 truncate text-xs font-semibold text-ink num-tabular" title={url}>
@@ -196,6 +199,7 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               Compartir por WhatsApp
+              <span className="sr-only"> (se abre en otra pestaña o en la app)</span>
             </a>
             <button
               type="button"
@@ -207,12 +211,13 @@ export function ShareLinkPanel({ kind, title, description, shareText }: ShareLin
               ) : (
                 <Facebook className="h-4 w-4" aria-hidden="true" />
               )}
-              {copied === 'full' ? '¡Copiado! Pegalo en tu publicación' : 'Copiar para Facebook'}
+              {copied === 'full' ? '¡Copiado!' : 'Copiar para Facebook'}
             </button>
           </div>
           <p className="text-xs text-ink-muted">
-            El de Facebook es el mismo link con una vista previa más grande, ideal para
-            publicaciones y otras redes.
+            {copied === 'full'
+              ? 'Pegalo en tu publicación de Facebook.'
+              : 'El de Facebook es el mismo link con una vista previa más grande, ideal para publicaciones y otras redes.'}
           </p>
           <span className="sr-only" aria-live="polite">
             {copied === 'full'
