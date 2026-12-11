@@ -1,5 +1,5 @@
 // Miniatura dinámica (JPEG cuadrado de 800x800) para los links públicos de
-// wishlist y catálogo de venta: collage con hasta 6 portadas. Es cuadrada y sin
+// wishlist y catálogo de venta: collage con hasta 4 portadas. Es cuadrada y sin
 // texto porque WhatsApp y Facebook suelen mostrar el preview compacto, que
 // recorta un cuadrado; el nombre y la cantidad ya van en el título y la bajada.
 // Si algo falla, redirige a la imagen genérica.
@@ -14,7 +14,8 @@ import {
   resolveApiBase,
 } from './_share.js';
 
-export const SIZE = 800;
+// Debe coincidir con OG_IMAGE_SIZE de og-preview.js (los meta tags declaran 800x800).
+const SIZE = 800;
 // Presupuesto total para bajar todas las portadas en paralelo.
 const COVERS_TIMEOUT_MS = 4000;
 const MAX_COVER_BYTES = 3 * 1024 * 1024;
@@ -118,7 +119,8 @@ const GRID_GAP = 14;
  * Las celdas que sobran se completan con la marca de la app.
  */
 export function coverLayout(count) {
-  const [columns, rows] = count <= 1 ? [1, 1] : count <= 4 ? [2, 2] : [3, 2];
+  // Celdas cuadradas: las cajas de BGG suelen ser cuadradas y así no se recortan.
+  const [columns, rows] = count <= 1 ? [1, 1] : [2, 2];
   const inner = SIZE - 2 * GRID_PADDING;
   return {
     columns,
@@ -221,7 +223,8 @@ export function buildImageTree({ itemsCount, covers, layout }) {
 
 function redirectToFallback(res) {
   res.statusCode = 302;
-  res.setHeader('Location', '/og-image.jpg');
+  // Cuadrada, para que coincida con las medidas que declara og-preview.
+  res.setHeader('Location', '/og-image-square.jpg');
   res.setHeader('Cache-Control', 'public, max-age=60');
   res.end();
 }
