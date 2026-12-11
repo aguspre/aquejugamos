@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Tag,
   Trash2,
   Users,
   X,
@@ -27,12 +28,15 @@ import {
 import { GuestLockedView } from "../components/auth/GuestLockedView";
 import { GameCard } from "../components/game/GameCard";
 import { GameDetailDrawer } from "../components/game/GameDetailDrawer";
+import { LibrarySectionNav } from "../components/library/LibrarySectionNav";
+import { SaleEditorSheet } from "../components/library/SaleEditorSheet";
 import { FilterChipBar } from "../components/ui/FilterChipBar";
 import { PageLoadingSkeleton } from "../components/ui/PageLoadingSkeleton";
 import { useAppState } from "../context/AppStateContext";
 import { useAuth } from "../context/AuthContext";
 import type { Game, GameFilterState, UserGameStatus } from "../types/domain";
 import { DEFAULT_GAME_FILTERS, filterGames } from "../utils/filterGames";
+import { formatPrice } from "../utils/sale";
 
 type SyncPhase = "idle" | "syncing" | "done";
 type SortOption = "name" | "rating" | "weight" | "time";
@@ -41,7 +45,7 @@ const STATUS_TABS: { id: "all" | UserGameStatus; label: string }[] = [
   { id: "all", label: "Todos" },
   { id: "owned", label: "Lo tengo" },
   { id: "want_to_play", label: "Quiero jugar" },
-  { id: "wishlist", label: "Wishlist" },
+  { id: "previously_owned", label: "Lo tuve" },
 ];
 
 function BggSearchThumbnail({
@@ -118,6 +122,7 @@ export function LibraryPage() {
 
   // Drawer & BGG manual search modal
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
+  const [saleGameId, setSaleGameId] = useState<string | null>(null);
   const [gameToRemove, setGameToRemove] = useState<Game | null>(null);
   const [removingGame, setRemovingGame] = useState(false);
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -224,6 +229,9 @@ export function LibraryPage() {
 
   const selectedEntry = selectedGameId
     ? (library.find((g) => g.id === selectedGameId) ?? null)
+    : null;
+  const saleEntry = saleGameId
+    ? (library.find((g) => g.id === saleGameId) ?? null)
     : null;
 
   if (!authLoading && !isAuthenticated) {
@@ -382,6 +390,8 @@ export function LibraryPage() {
 
   return (
     <div className="space-y-6">
+      <LibrarySectionNav />
+
       {/* Header + BGG Sync Controls */}
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1.5">
@@ -421,7 +431,7 @@ export function LibraryPage() {
               </span>
             )}
           </div>
-          <h1 className="font-[var(--font-display)] text-3xl sm:text-4xl font-bold tracking-tight text-ink">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-ink">
             Mi Ludoteca
           </h1>
           <p className="text-sm text-ink-muted">
@@ -496,7 +506,7 @@ export function LibraryPage() {
           <div className="flex-1 min-w-0">
             <label
               htmlFor="bgg-username-inline"
-              className="block text-xs font-bold uppercase tracking-wider text-forest-900 mb-1"
+              className="block text-xs font-bold text-forest-900 mb-1"
             >
               Usuario de BoardGameGeek
             </label>
@@ -628,7 +638,7 @@ export function LibraryPage() {
             <Sparkles className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="space-y-1">
-            <h2 className="font-[var(--font-display)] text-2xl font-bold text-ink">
+            <h2 className="font-display text-2xl font-semibold text-ink">
               Tu ludoteca está vacía
             </h2>
             <p className="text-sm text-ink-muted max-w-md mx-auto">
@@ -725,7 +735,7 @@ export function LibraryPage() {
           {/* Game Grid */}
           {filteredGames.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border-strong bg-surface/70 px-6 py-12 text-center space-y-2">
-              <p className="font-[var(--font-display)] text-lg font-bold text-ink">
+              <p className="font-display text-lg font-semibold text-ink">
                 No encontramos juegos con esos filtros
               </p>
               <p className="text-sm text-ink-muted">
@@ -743,6 +753,21 @@ export function LibraryPage() {
                   personalRating={item.personalRating}
                   language={item.language}
                   onSelect={(game) => setSelectedGameId(game.id)}
+                  actionSlot={
+                    item.forSale ? (
+                      <button
+                        type="button"
+                        onClick={() => setSaleGameId(item.id)}
+                        className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-ochre-100 bg-ochre-50 px-3 text-xs font-bold text-ochre-700 hover:border-ochre-500/40 transition"
+                        title="Editar publicación de venta"
+                      >
+                        <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+                        En venta
+                        {item.salePrice != null &&
+                          ` · ${formatPrice(item.salePrice, item.saleCurrency)}`}
+                      </button>
+                    ) : undefined
+                  }
                   headerAction={
                     <button
                       type="button"
@@ -802,6 +827,34 @@ export function LibraryPage() {
             ? () => handleRemoveFromLibrary(selectedEntry)
             : undefined
         }
+        saleSlot={
+          selectedEntry?.status === "owned" ? (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-canvas p-3">
+              <div className="min-w-0">
+                <span className="block text-xs font-bold text-ink-subtle">
+                  Catálogo de venta
+                </span>
+                <span className="block truncate text-sm font-semibold text-ink">
+                  {selectedEntry.forSale
+                    ? `En venta${
+                        selectedEntry.salePrice != null
+                          ? ` · ${formatPrice(selectedEntry.salePrice, selectedEntry.saleCurrency)}`
+                          : ""
+                      }`
+                    : "No está a la venta"}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSaleGameId(selectedEntry.id)}
+                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-bold text-ink hover:bg-canvas-subtle transition"
+              >
+                <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+                {selectedEntry.forSale ? "Editar" : "Vender"}
+              </button>
+            </div>
+          ) : undefined
+        }
         isProposed={
           selectedEntry && activeVotingSession
             ? activeVotingSession.proposals.some(
@@ -820,6 +873,21 @@ export function LibraryPage() {
             : undefined
         }
         onClose={() => setSelectedGameId(null)}
+      />
+
+      <SaleEditorSheet
+        game={saleEntry}
+        onClose={() => setSaleGameId(null)}
+        onSave={async (gameId, patch) => {
+          await updateLibraryItem(gameId, patch);
+          setToastMessage({
+            text:
+              patch.forSale === false
+                ? "Se quitó el juego de tu catálogo de venta."
+                : "¡Listo! Lo ves en Ludoteca → En venta.",
+          });
+          setTimeout(() => setToastMessage(null), 4000);
+        }}
       />
 
       {/* Confirm Remove From Library Modal */}
@@ -845,12 +913,12 @@ export function LibraryPage() {
                 className="h-12 w-12 shrink-0 rounded-xl object-cover border border-border bg-canvas-subtle"
               />
               <div className="min-w-0 flex-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-terracotta-600">
+                <span className="text-xs font-bold text-terracotta-600">
                   Quitar de mi ludoteca
                 </span>
                 <h2
                   id="remove-game-title"
-                  className="font-[var(--font-display)] text-lg font-bold text-ink"
+                  className="font-display text-lg font-semibold text-ink"
                 >
                   ¿Eliminar “{gameToRemove.name}”?
                 </h2>
@@ -919,12 +987,12 @@ export function LibraryPage() {
           <div className="relative z-10 flex max-h-[85dvh] w-full sm:max-w-xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-border bg-surface shadow-[var(--shadow-floating)]">
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-forest-600">
+                <span className="text-xs font-bold text-forest-600">
                   BoardGameGeek XML API2
                 </span>
                 <h2
                   id="add-bgg-title"
-                  className="font-[var(--font-display)] text-xl font-bold text-ink"
+                  className="font-display text-xl font-semibold text-ink"
                 >
                   Buscar e importar juego
                 </h2>

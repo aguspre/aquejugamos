@@ -85,7 +85,7 @@ export function GroupSwitcher({ variant }: GroupSwitcherProps) {
           className="w-full rounded-xl border border-border bg-canvas/85 p-3 text-left transition hover:border-border-strong hover:bg-surface"
         >
           <div className="flex items-center justify-between gap-2 mb-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-ink-subtle">
+            <span className="text-xs font-bold text-ink-subtle">
               {isAuthenticated
                 ? "Grupo activo"
                 : isGuestSession
@@ -213,7 +213,7 @@ export function GroupSwitcher({ variant }: GroupSwitcherProps) {
             </div>
           ) : (
             <>
-              <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-ink-subtle">
+              <div className="px-2.5 py-1.5 text-xs font-bold text-ink-subtle">
                 Tus grupos ({groups.length})
               </div>
 

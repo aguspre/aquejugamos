@@ -133,7 +133,7 @@ export function SessionsHubPage() {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-forest-600">
+            <span className="text-xs font-bold text-forest-600">
               {isGuestSession && guestScope?.groupName
                 ? `Invitado en ${guestScope.groupName}`
                 : effectiveScope === "direct"
@@ -153,7 +153,7 @@ export function SessionsHubPage() {
               </Link>
             )}
           </div>
-          <h1 className="font-[var(--font-display)] text-3xl sm:text-4xl font-bold tracking-tight text-ink">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-ink">
             Juntadas
           </h1>
           <p className="text-sm sm:text-base text-ink-muted max-w-xl">
@@ -267,7 +267,7 @@ export function SessionsHubPage() {
             )}
           </div>
           <div className="space-y-1">
-            <h2 className="font-[var(--font-display)] text-2xl font-bold text-ink">
+            <h2 className="font-display text-2xl font-semibold text-ink">
               {isGuestSession
                 ? `Todavía no hay juntadas activas${guestScope?.groupName ? ` en ${guestScope.groupName}` : ""}`
                 : isAuthenticated
@@ -318,7 +318,7 @@ export function SessionsHubPage() {
       ) : (
         <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-ink-subtle">
+            <h2 className="text-xs font-bold text-ink-subtle">
               Próximas y en votación ({upcoming.length})
             </h2>
           </div>
@@ -399,7 +399,7 @@ export function SessionsHubPage() {
                     </div>
 
                     <div>
-                      <h3 className="font-[var(--font-display)] text-xl font-bold text-ink leading-snug">
+                      <h3 className="font-display text-xl font-semibold text-ink leading-snug">
                         <Link
                           to={`/sessions/${session.id}`}
                           className="card-primary-trigger hover:text-forest-600 transition-colors"
@@ -434,7 +434,7 @@ export function SessionsHubPage() {
                             className="h-11 w-14 shrink-0 rounded-lg object-cover"
                           />
                           <div className="min-w-0 flex-1">
-                            <p className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-forest-700">
+                            <p className="flex items-center gap-1 text-xs font-bold text-forest-700">
                               <CheckCircle2
                                 className="h-3.5 w-3.5 text-forest-600"
                                 aria-hidden="true"
@@ -482,7 +482,7 @@ export function SessionsHubPage() {
                           className="h-11 w-14 shrink-0 rounded-lg object-cover"
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-ochre-700">
+                          <p className="flex items-center gap-1 text-xs font-bold text-ochre-700">
                             <Crown
                               className="h-3 w-3 text-ochre-500"
                               aria-hidden="true"
@@ -604,7 +604,7 @@ export function SessionsHubPage() {
       {/* Past Sessions */}
       {past.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-xs font-extrabold uppercase tracking-wider text-ink-subtle">
+          <h2 className="text-xs font-bold text-ink-subtle">
             Juntadas pasadas ({past.length})
           </h2>
           <div className="space-y-2.5">

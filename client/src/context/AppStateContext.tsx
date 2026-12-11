@@ -100,7 +100,18 @@ export interface CreatePlayLogInput {
 }
 
 export type LibraryItemPatch = Partial<
-  Pick<LibraryGameItem, "status" | "personalRating" | "notes">
+  Pick<
+    LibraryGameItem,
+    | "status"
+    | "personalRating"
+    | "notes"
+    | "nameEs"
+    | "forSale"
+    | "salePrice"
+    | "saleCurrency"
+    | "saleCondition"
+    | "saleNotes"
+  >
 > & {
   /** `null` borra el idioma de la copia. */
   language?: GameLanguage | null;
@@ -1158,6 +1169,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
               ...(language !== undefined
                 ? { language: language ?? undefined }
                 : {}),
+              // Igual que el backend: si deja de estar en tu colección, sale de la venta.
+              ...(rest.status !== undefined && rest.status !== "owned"
+                ? { forSale: false }
+                : {}),
             };
           }
           return item;
@@ -1169,6 +1184,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           personalRating: patch.personalRating,
           notes: patch.notes,
           language: patch.language,
+          nameEs: patch.nameEs,
+          forSale: patch.forSale,
+          salePrice: patch.salePrice,
+          saleCurrency: patch.saleCurrency,
+          saleCondition: patch.saleCondition,
+          saleNotes: patch.saleNotes,
         });
         if (authEpochRef.current === epoch && patch.status !== undefined) {
           statsCacheByGroupRef.current.clear();

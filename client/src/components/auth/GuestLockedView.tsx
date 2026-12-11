@@ -33,10 +33,10 @@ export function GuestLockedView({
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <span className="text-xs font-bold uppercase tracking-wider text-forest-600">
+        <span className="text-xs font-bold text-forest-600">
           {eyebrow}
         </span>
-        <h1 className="font-[var(--font-display)] text-3xl sm:text-4xl font-bold tracking-tight text-ink">
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-ink">
           {pageTitle}
         </h1>
         <p className="text-sm sm:text-base text-ink-muted max-w-xl">
@@ -69,11 +69,11 @@ export function GuestLockedView({
           </div>
 
           <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-terracotta-200 bg-terracotta-50 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-terracotta-700">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-terracotta-200 bg-terracotta-50 px-3 py-1 text-xs font-bold text-terracotta-700">
               <Lock className="h-3 w-3" aria-hidden="true" />
               Bloqueado en modo invitado
             </span>
-            <h2 className="font-[var(--font-display)] text-2xl sm:text-3xl font-bold tracking-tight text-ink">
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
               {lockTitle}
             </h2>
             <p className="text-sm sm:text-base text-ink-muted leading-relaxed">

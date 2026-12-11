@@ -673,7 +673,7 @@ export function LogPlayModal() {
               <Trophy className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-terracotta-600">
+              <span className="block text-xs font-bold text-terracotta-600">
                 {isEditing
                   ? 'Editando registro'
                   : sessionTitle
@@ -684,7 +684,7 @@ export function LogPlayModal() {
               </span>
               <h2
                 id="log-play-title"
-                className="font-[var(--font-display)] text-xl font-bold text-ink"
+                className="font-display text-xl font-semibold text-ink"
               >
                 {isEditing
                   ? 'Editar partida jugada'
@@ -776,7 +776,7 @@ export function LogPlayModal() {
           <div className="space-y-2">
             <label
               htmlFor="log-game-search"
-              className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted"
+              className="flex items-center gap-1.5 text-xs font-bold text-ink-muted"
             >
               <Dices className="h-3.5 w-3.5" aria-hidden="true" />
               Juego
@@ -847,7 +847,7 @@ export function LogPlayModal() {
                     </div>
                   ) : localMatches.length > 0 ? (
                     <ul>
-                      <li className="sticky top-0 z-10 border-b border-border bg-surface px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-ink-subtle">
+                      <li className="sticky top-0 z-10 border-b border-border bg-surface px-3 py-1.5 text-xs font-bold text-ink-subtle">
                         {effectiveGroup ? 'Ludoteca del grupo' : 'Tu ludoteca'}{' '}
                         · {localMatches.length}
                         {localMatches.length === LOCAL_RESULTS_LIMIT ? '+' : ''}
@@ -1014,7 +1014,7 @@ export function LogPlayModal() {
             <div className="space-y-1.5">
               <label
                 htmlFor="log-date-input"
-                className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-ink-muted"
+                className="flex items-center gap-1 text-xs font-bold text-ink-muted"
               >
                 <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                 Fecha
@@ -1032,7 +1032,7 @@ export function LogPlayModal() {
             <div className="space-y-1.5">
               <label
                 htmlFor="log-duration-input"
-                className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-ink-muted"
+                className="flex items-center gap-1 text-xs font-bold text-ink-muted"
               >
                 <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                 Duración (min)
@@ -1051,7 +1051,7 @@ export function LogPlayModal() {
 
           {/* Players Checklist */}
           <div className="space-y-2.5">
-            <span className="block text-xs font-bold uppercase tracking-wider text-ink-muted">
+            <span className="block text-xs font-bold text-ink-muted">
               ¿Quiénes jugaron? ({includedUsers.length})
             </span>
             <div className="flex flex-wrap gap-2">
@@ -1165,7 +1165,7 @@ export function LogPlayModal() {
           {includedUsers.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                <span className="text-xs font-bold text-ink-muted">
                   Puntajes y ganador/es
                 </span>
                 <span className="text-[11px] text-ink-subtle">
@@ -1228,7 +1228,7 @@ export function LogPlayModal() {
           <div className="space-y-1.5">
             <label
               htmlFor="log-notes-input"
-              className="block text-xs font-bold uppercase tracking-wider text-ink-muted"
+              className="block text-xs font-bold text-ink-muted"
             >
               Notas o anécdota (opcional)
             </label>

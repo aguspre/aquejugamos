@@ -354,7 +354,7 @@ export function ConnectionRetryState({
         <CloudOff className="h-6 w-6" aria-hidden="true" />
       </div>
       <div className="space-y-1.5">
-        <h1 className="font-[var(--font-display)] text-2xl font-bold text-ink">
+        <h1 className="font-display text-2xl font-semibold text-ink">
           No pudimos conectar con el servidor
         </h1>
         <p className="text-sm text-ink-muted leading-relaxed">

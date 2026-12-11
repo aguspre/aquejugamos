@@ -38,11 +38,43 @@ export const libraryGameParamsSchema = z.object({
   gameId: z.string().uuid('gameId debe ser un UUID válido'),
 });
 
+/**
+ * Estados válidos para un juego de la ludoteca. La wishlist es una sección
+ * aparte (/api/wishlist), así que "wishlist" ya no se asigna a user_games.
+ */
+export const libraryStatusSchema = z
+  .nativeEnum(UserGameStatus)
+  .refine((status) => status !== UserGameStatus.wishlist, {
+    message: 'La wishlist es una sección aparte: agregá el juego desde Wishlist',
+  });
+
+export const SALE_CONDITIONS = ['new_sealed', 'like_new', 'good', 'fair'] as const;
+
 export const updateLibraryItemSchema = z.object({
-  status: z.nativeEnum(UserGameStatus).optional(),
+  status: libraryStatusSchema.optional(),
   personalRating: z.number().min(1).max(10).nullable().optional(),
   notes: z.string().trim().max(2000).nullable().optional(),
   language: z.enum(GAME_LANGUAGES).nullable().optional(),
+  /** Nombre en español de la copia; vacío lo borra (se usa el nombre de BGG). */
+  nameEs: z
+    .string()
+    // Sin caracteres de control ni de dirección (Postgres rechaza NUL; los bidi engañan).
+    .transform((value) => value.replace(/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, ''))
+    .pipe(z.string().trim().max(200, 'El nombre puede tener hasta 200 caracteres'))
+    .transform((value) => value || null)
+    .nullable()
+    .optional(),
+  // Catálogo de venta
+  forSale: z.boolean().optional(),
+  salePrice: z.number().min(0.01, 'El precio debe ser mayor a 0').max(1_000_000_000).nullable().optional(),
+  saleCurrency: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{3}$/, 'Moneda inválida (usá el código de 3 letras, ej. ARS o USD)')
+    .optional(),
+  saleCondition: z.enum(SALE_CONDITIONS).nullable().optional(),
+  saleNotes: z.string().trim().max(1000).nullable().optional(),
 });
 
 export const listMechanicsQuerySchema = z.object({

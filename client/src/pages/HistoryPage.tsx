@@ -197,7 +197,7 @@ export function HistoryPage() {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-subtle">
+            <span className="text-xs font-bold text-ink-subtle">
               Mostrando
             </span>
             {activeGroup ? (
@@ -223,7 +223,7 @@ export function HistoryPage() {
               />
             )}
           </div>
-          <h1 className="font-[var(--font-display)] text-3xl sm:text-4xl font-bold tracking-tight text-ink">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-ink">
             Historial & Estadísticas
           </h1>
           <p className="text-sm sm:text-base text-ink-muted">
@@ -327,7 +327,7 @@ export function HistoryPage() {
               {/* Card 1: Most Played */}
               <div className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] flex flex-col justify-between gap-4">
                 <div className="flex items-center justify-between">
-                  <h2 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-ink-subtle">
+                  <h2 className="flex items-center gap-2 text-xs font-bold text-ink-subtle">
                     <Flame
                       className="h-4 w-4 text-terracotta-500"
                       aria-hidden="true"
@@ -380,7 +380,7 @@ export function HistoryPage() {
               {/* Card 2: Win Leaderboard */}
               <div className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] space-y-4">
                 <div className="flex items-center justify-between">
-                  <h2 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-ink-subtle">
+                  <h2 className="flex items-center gap-2 text-xs font-bold text-ink-subtle">
                     <Trophy
                       className="h-4 w-4 text-ochre-500"
                       aria-hidden="true"
@@ -401,7 +401,7 @@ export function HistoryPage() {
                         className="flex items-center justify-between gap-2 rounded-xl bg-canvas/60 px-2.5 py-2"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="w-4 text-center text-xs font-extrabold text-ink-subtle num-tabular">
+                          <span className="w-4 text-center text-xs font-bold text-ink-subtle num-tabular">
                             {idx + 1}
                           </span>
                           <UserAvatar
@@ -418,7 +418,7 @@ export function HistoryPage() {
                             </p>
                           </div>
                         </div>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-ochre-50 border border-ochre-100 px-2.5 py-0.5 text-xs font-extrabold text-ochre-700 num-tabular">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-ochre-50 border border-ochre-100 px-2.5 py-0.5 text-xs font-bold text-ochre-700 num-tabular">
                           <Crown
                             className="h-3 w-3 text-ochre-500"
                             aria-hidden="true"
@@ -434,7 +434,7 @@ export function HistoryPage() {
               {/* Card 3: Shelf of Shame */}
               <div className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] flex flex-col gap-4">
                 <div className="flex items-center justify-between">
-                  <h2 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-ink-subtle">
+                  <h2 className="flex items-center gap-2 text-xs font-bold text-ink-subtle">
                     <Ghost
                       className="h-4 w-4 text-forest-600"
                       aria-hidden="true"
@@ -560,7 +560,7 @@ export function HistoryPage() {
           {/* Play Logs Timeline Feed */}
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xs font-extrabold uppercase tracking-wider text-ink-subtle">
+              <h2 className="text-xs font-bold text-ink-subtle">
                 Feed de partidas jugadas ({visiblePlayLogs.length})
               </h2>
               {activeGroup && (
@@ -649,14 +649,14 @@ export function HistoryPage() {
                               )}
                             </div>
 
-                            <h3 className="mt-1 font-[var(--font-display)] text-xl font-bold text-ink">
+                            <h3 className="mt-1 font-display text-xl font-semibold text-ink">
                               {log.game.name}
                             </h3>
                           </div>
 
                           <div className="flex flex-wrap items-center justify-end gap-2">
                             {winners.length > 0 && (
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-ochre-100 bg-ochre-50 px-3 py-1 text-xs font-extrabold text-ochre-700">
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-ochre-100 bg-ochre-50 px-3 py-1 text-xs font-bold text-ochre-700">
                                 <Crown
                                   className="h-3.5 w-3.5 text-ochre-500"
                                   aria-hidden="true"
@@ -743,7 +743,7 @@ export function HistoryPage() {
                     className="mx-auto h-8 w-8 text-ink-subtle"
                     aria-hidden="true"
                   />
-                  <p className="font-[var(--font-display)] text-lg font-bold text-ink">
+                  <p className="font-display text-lg font-semibold text-ink">
                     {feedScope === "personal"
                       ? "Todavía no registraste partidas personales"
                       : "Aún no hay partidas registradas"}

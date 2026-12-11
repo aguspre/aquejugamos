@@ -33,7 +33,7 @@ export function LanguageBadge({
       role="img"
       title={title}
       aria-label={title}
-      className={`relative z-10 inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-canvas-subtle px-1.5 py-0.5 align-middle text-[10px] font-extrabold uppercase tracking-wide text-ink-muted ${className}`}
+      className={`relative z-10 inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-canvas-subtle px-1.5 py-0.5 align-middle text-xs font-bold text-ink-muted ${className}`}
     >
       <Languages className="h-3 w-3" aria-hidden="true" />
       {languages.map((l) => GAME_LANGUAGE_META[l].short).join(' · ')}

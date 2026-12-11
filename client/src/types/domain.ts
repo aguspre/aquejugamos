@@ -77,12 +77,96 @@ export interface Game {
   mechanics: string[];
 }
 
+export type SaleCondition = 'new_sealed' | 'like_new' | 'good' | 'fair';
+
 export interface LibraryGameItem extends Game {
   status: UserGameStatus;
   personalRating?: number;
   notes?: string;
   language?: string;
+  /** Nombre en español de la copia (lo carga el dueño para la venta). */
+  nameEs?: string | null;
+  /** Catálogo de venta */
+  forSale?: boolean;
+  salePrice?: number | null;
+  saleCurrency?: string;
+  saleCondition?: SaleCondition | null;
+  saleNotes?: string | null;
 }
+
+/** Datos básicos de un juego del catálogo BGG (wishlist / páginas públicas). */
+export interface CatalogGameSummary {
+  id: string;
+  bggId: number;
+  name: string;
+  yearPublished: number | null;
+  imageUrl: string | null;
+  thumbnailUrl: string | null;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  playingTimeMinutes: number | null;
+  weight: number | null;
+  bggRating: number | null;
+  isExpansion: boolean;
+}
+
+/** 1 = la quiero ya, 2 = me gustaría, 3 = algún día */
+export type WishlistPriority = 1 | 2 | 3;
+
+export interface WishlistItem {
+  id: string;
+  title: string;
+  imageUrl: string | null;
+  storeUrl: string | null;
+  storeName: string | null;
+  price: number | null;
+  currency: string;
+  priority: WishlistPriority;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  alreadyOwned: boolean;
+  game: CatalogGameSummary | null;
+}
+
+export interface StoreLinkPreview {
+  url: string;
+  title: string | null;
+  imageUrl: string | null;
+  price: number | null;
+  currency: string | null;
+  storeName: string | null;
+}
+
+export interface PublicOwner {
+  displayName: string;
+  avatarUrl: string | null;
+}
+
+export interface PublicSaleItem {
+  price: number | null;
+  currency: string;
+  condition: SaleCondition | null;
+  notes: string | null;
+  listedAt: string | null;
+  language: string | null;
+  nameEs: string | null;
+  game: CatalogGameSummary;
+}
+
+export interface PublicWishlistItem {
+  id: string;
+  title: string;
+  imageUrl: string | null;
+  storeUrl: string | null;
+  storeName: string | null;
+  price: number | null;
+  currency: string;
+  priority: WishlistPriority;
+  game: CatalogGameSummary | null;
+}
+
+export type ShareKind = 'sale' | 'wishlist';
 
 export interface SessionGameItem extends Game {
   owners: UserSummary[];

@@ -7,6 +7,7 @@ import type {
   ProposalStatus,
   RecurrenceFrequency,
   RsvpStatus,
+  SaleCondition,
   SessionGameItem,
   SessionProposal,
   SessionSeriesHistoryItem,
@@ -105,6 +106,12 @@ export interface ApiLibraryItem {
   personalRating: number | null;
   notes: string | null;
   language?: string | null;
+  nameEs?: string | null;
+  forSale?: boolean;
+  salePrice?: number | null;
+  saleCurrency?: string;
+  saleCondition?: SaleCondition | null;
+  saleNotes?: string | null;
   updatedAt: string;
   game: ApiGame;
 }
@@ -445,6 +452,12 @@ export function mapLibraryItem(item: ApiLibraryItem): LibraryGameItem {
     personalRating: item.personalRating ?? undefined,
     notes: item.notes ?? undefined,
     language: item.language ?? undefined,
+    nameEs: item.nameEs ?? null,
+    forSale: item.forSale ?? false,
+    salePrice: item.salePrice ?? null,
+    saleCurrency: item.saleCurrency ?? 'ARS',
+    saleCondition: item.saleCondition ?? null,
+    saleNotes: item.saleNotes ?? null,
   };
 }
 

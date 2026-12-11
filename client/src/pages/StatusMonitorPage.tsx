@@ -157,7 +157,7 @@ export function StatusMonitorPage() {
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-forest-50 text-forest-700">
           <Activity className="h-6 w-6" aria-hidden="true" />
         </div>
-        <h1 className="font-[var(--font-display)] text-2xl font-bold text-ink">
+        <h1 className="font-display text-2xl font-semibold text-ink">
           Monitor de Estado del Backend
         </h1>
         <p className="text-sm text-ink-muted max-w-md mx-auto">
@@ -181,7 +181,7 @@ export function StatusMonitorPage() {
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-terracotta-50 text-terracotta-600">
           <ShieldAlert className="h-6 w-6" aria-hidden="true" />
         </div>
-        <h1 className="font-[var(--font-display)] text-2xl font-bold text-ink">
+        <h1 className="font-display text-2xl font-semibold text-ink">
           Acceso restringido a administradores
         </h1>
         <p className="text-sm text-ink-muted max-w-lg mx-auto">
@@ -229,8 +229,8 @@ export function StatusMonitorPage() {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-forest-600">
-              Observabilidad & Diagnóstico
+            <span className="text-xs font-bold text-forest-600">
+              Observabilidad y diagnóstico
             </span>
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold ${statusTone.badge}`}
@@ -239,7 +239,7 @@ export function StatusMonitorPage() {
               {statusTone.label}
             </span>
           </div>
-          <h1 className="font-[var(--font-display)] text-3xl sm:text-4xl font-bold tracking-tight text-ink">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-ink">
             Monitor del Backend
           </h1>
           <p className="text-sm text-ink-muted max-w-2xl">
@@ -326,7 +326,7 @@ export function StatusMonitorPage() {
           {/* Card 1: API Latency */}
           <div className="rounded-2xl border border-border bg-surface p-4 space-y-3 shadow-[var(--shadow-card)]">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-ink-muted">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-muted">
                 <Zap className="h-4 w-4 text-forest-600" aria-hidden="true" />
                 Latencia API ({metrics.windowMinutes}m)
               </span>
@@ -350,7 +350,7 @@ export function StatusMonitorPage() {
           {/* Card 2: Postgres / Neon */}
           <div className="rounded-2xl border border-border bg-surface p-4 space-y-3 shadow-[var(--shadow-card)]">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-ink-muted">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-muted">
                 <Database className="h-4 w-4 text-teal-600" aria-hidden="true" />
                 PostgreSQL / Neon
               </span>
@@ -386,9 +386,9 @@ export function StatusMonitorPage() {
           {/* Card 3: Node Process & Event Loop */}
           <div className="rounded-2xl border border-border bg-surface p-4 space-y-3 shadow-[var(--shadow-card)]">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-ink-muted">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-muted">
                 <Cpu className="h-4 w-4 text-ochre-500" aria-hidden="true" />
-                Proceso Node
+                Proceso de Node
               </span>
               <span className="text-[11px] font-semibold text-ink-muted num-tabular">
                 Up {formatUptime(metrics.uptimeSeconds)}
@@ -412,9 +412,9 @@ export function StatusMonitorPage() {
           {/* Card 4: Egress & Compression */}
           <div className="rounded-2xl border border-border bg-surface p-4 space-y-3 shadow-[var(--shadow-card)]">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-ink-muted">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-muted">
                 <Server className="h-4 w-4 text-terracotta-500" aria-hidden="true" />
-                Tráfico & Red
+                Tráfico y red
               </span>
               <span className="inline-flex items-center gap-1 text-[10px] font-bold text-forest-700">
                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
@@ -439,7 +439,7 @@ export function StatusMonitorPage() {
       <section className="rounded-3xl border border-border bg-surface p-5 space-y-4 shadow-[var(--shadow-card)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-ink">
+            <h2 className="text-sm font-extrabold text-ink">
               Inspector en vivo de tu sesión (
               {clientCalls.length > 20
                 ? `últimas 20 de ${clientCalls.length}`
@@ -590,9 +590,9 @@ export function StatusMonitorPage() {
             <div>
               <h2
                 id="routes-metrics-heading"
-                className="text-sm font-extrabold uppercase tracking-wider text-ink"
+                className="text-sm font-extrabold text-ink"
               >
-                Rendimiento por Endpoint (últimos {metrics.windowMinutes} min)
+                Rendimiento por endpoint (últimos {metrics.windowMinutes} min)
               </h2>
               <p className="text-xs text-ink-muted">
                 Percentiles y promedio de queries Prisma por ruta en el servidor.
@@ -627,7 +627,7 @@ export function StatusMonitorPage() {
               className="overflow-x-auto max-h-96 rounded-2xl border border-border focus-visible:outline-2 focus-visible:outline-forest-600"
             >
               <table className="w-full border-collapse text-left text-xs">
-                <thead className="sticky top-0 z-10 bg-canvas-subtle text-[11px] font-extrabold uppercase tracking-wider text-ink-muted border-b border-border">
+                <thead className="sticky top-0 z-10 bg-canvas-subtle text-xs font-bold text-ink-muted border-b border-border">
                   <tr>
                     <th scope="col" className="px-3.5 py-2.5">
                       Ruta
@@ -713,7 +713,7 @@ export function StatusMonitorPage() {
         <section className="rounded-3xl border border-border bg-surface p-5 space-y-3 shadow-[var(--shadow-card)]">
           <div className="flex items-center gap-2">
             <Clock className="h-4 w-4 text-terracotta-500" aria-hidden="true" />
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-ink">
+            <h2 className="text-sm font-extrabold text-ink">
               Requests lentas o errores recientes ({metrics.recentNotableRequests.length})
             </h2>
           </div>
