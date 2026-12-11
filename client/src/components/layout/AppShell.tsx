@@ -155,7 +155,7 @@ export function AppShell({ children }: AppShellProps) {
                 ¿A qué jugamos?
               </span>
               <span className="block text-xs font-semibold text-ink-subtle">
-                Ludoteca Colaborativa
+                Ludoteca colaborativa
               </span>
             </div>
           </NavLink>

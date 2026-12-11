@@ -673,7 +673,7 @@ export function LogPlayModal() {
                     </div>
                   ) : localMatches.length > 0 ? (
                     <ul>
-                      <li className="sticky top-0 z-10 border-b border-border bg-surface px-3 py-1.5 text-xs font-extrabold text-ink-subtle">
+                      <li className="sticky top-0 z-10 border-b border-border bg-surface px-3 py-1.5 text-xs font-bold text-ink-subtle">
                         {effectiveGroup ? 'Ludoteca del grupo' : 'Tu ludoteca'}{' '}
                         · {localMatches.length}
                         {localMatches.length === LOCAL_RESULTS_LIMIT ? '+' : ''}

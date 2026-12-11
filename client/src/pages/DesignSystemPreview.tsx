@@ -135,7 +135,7 @@ export function DesignSystemPreview() {
         <div className="lg:col-span-5 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-extrabold text-ink-subtle">
-              Paleta & Superficies
+              Paleta y superficies
             </h2>
             <span className="text-xs font-medium text-ink-subtle">Warm Paper + Forest</span>
           </div>
@@ -162,7 +162,7 @@ export function DesignSystemPreview() {
         <div className="lg:col-span-7 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-extrabold text-ink-subtle">
-              Componentes Atómicos
+              Componentes atómicos
             </h2>
             <span className="text-xs font-medium text-ink-subtle">tabular-nums</span>
           </div>

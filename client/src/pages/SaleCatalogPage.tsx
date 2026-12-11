@@ -265,7 +265,8 @@ export function SaleCatalogPage() {
                   )}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-ink">{game.name}</span>
-                    <span className="block text-xs text-ink-subtle num-tabular">
+                    <span className="block truncate text-xs text-ink-subtle num-tabular">
+                      {game.nameEs ? `${game.nameEs} · ` : ''}
                       {game.yearPublished > 0 ? game.yearPublished : 'Sin año'}
                     </span>
                   </span>

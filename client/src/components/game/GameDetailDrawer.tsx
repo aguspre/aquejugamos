@@ -126,7 +126,7 @@ export function GameDetailDrawer({
           </button>
 
           <div className="absolute left-4 bottom-3 flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full bg-surface/95 px-3 py-1 text-xs font-extrabold text-ink shadow-xs num-tabular">
+            <span className="inline-flex items-center gap-1 rounded-full bg-surface/95 px-3 py-1 text-xs font-bold text-ink shadow-xs num-tabular">
               <Star
                 className="h-3.5 w-3.5 fill-ochre-500 text-ochre-500"
                 aria-hidden="true"

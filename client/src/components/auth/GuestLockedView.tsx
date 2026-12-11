@@ -69,7 +69,7 @@ export function GuestLockedView({
           </div>
 
           <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-terracotta-200 bg-terracotta-50 px-3 py-1 text-xs font-extrabold text-terracotta-700">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-terracotta-200 bg-terracotta-50 px-3 py-1 text-xs font-bold text-terracotta-700">
               <Lock className="h-3 w-3" aria-hidden="true" />
               Bloqueado en modo invitado
             </span>

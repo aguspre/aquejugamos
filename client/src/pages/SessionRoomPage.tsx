@@ -1134,7 +1134,7 @@ export function SessionRoomPage() {
               {confirmedCount}
             </span>
             <div>
-              <span className="block text-xs font-extrabold text-forest-900">
+              <span className="block text-xs font-bold text-forest-900">
                 {confirmedCount === 1 ? "confirmado" : "confirmados"}
               </span>
               <span className="block text-[11px] font-medium text-forest-700 num-tabular">
@@ -1360,7 +1360,7 @@ export function SessionRoomPage() {
                   <Trophy className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div>
-                  <span className="text-xs font-extrabold text-ochre-700">
+                  <span className="text-xs font-bold text-ochre-700">
                     {acceptedProposals.length > 0
                       ? "¡Mesa definida!"
                       : "¡Mesa definida por votación!"}
@@ -1727,7 +1727,7 @@ export function SessionRoomPage() {
             <div className="space-y-3">
               {acceptedProposals.length > 0 && (
                 <div className="flex items-center justify-between pt-1">
-                  <h2 className="text-xs font-extrabold text-ink-subtle">
+                  <h2 className="text-xs font-bold text-ink-subtle">
                     En votación ({openProposals.length})
                   </h2>
                 </div>
@@ -1768,7 +1768,7 @@ export function SessionRoomPage() {
                           className="h-full w-full object-cover"
                         />
                         <span
-                          className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-extrabold shadow-xs num-tabular ${
+                          className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold shadow-xs num-tabular ${
                             index === 0 && proposal.score > 0
                               ? "bg-ochre-500 text-white"
                               : "bg-surface/92 text-ink"
@@ -1957,7 +1957,7 @@ export function SessionRoomPage() {
                                       onClick={() =>
                                         handleVote(proposal.id, rank)
                                       }
-                                      className={`inline-flex min-h-9 min-w-11 items-center justify-center rounded-xl border px-2.5 text-xs font-extrabold num-tabular transition ${
+                                      className={`inline-flex min-h-9 min-w-11 items-center justify-center rounded-xl border px-2.5 text-xs font-bold num-tabular transition ${
                                         isSelected
                                           ? "border-terracotta-500 bg-terracotta-500 text-white shadow-xs"
                                           : isRankLocked

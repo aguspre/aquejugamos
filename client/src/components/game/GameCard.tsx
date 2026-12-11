@@ -75,7 +75,7 @@ export function GameCard({
         <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5">
           {statusMeta && (
             <span
-              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold backdrop-blur-xs shadow-xs ${statusMeta.className}`}
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold backdrop-blur-xs shadow-xs ${statusMeta.className}`}
             >
               {statusMeta.label}
             </span>
@@ -91,7 +91,7 @@ export function GameCard({
         {/* Top-right BGG rating pill */}
         {game.bggRating > 0 && (
           <div
-            className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-surface/95 px-2.5 py-0.5 text-xs font-extrabold text-ink shadow-xs backdrop-blur-xs num-tabular"
+            className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-surface/95 px-2.5 py-0.5 text-xs font-bold text-ink shadow-xs backdrop-blur-xs num-tabular"
             title={`Rating en BoardGameGeek: ${game.bggRating.toFixed(1)}`}
           >
             <Star

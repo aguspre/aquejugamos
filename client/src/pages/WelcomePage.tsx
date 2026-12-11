@@ -268,7 +268,7 @@ export function WelcomePage() {
                   ¿A qué jugamos?
                 </span>
                 <span className="block text-xs font-medium text-white/70">
-                  Ludoteca Colaborativa
+                  Ludoteca colaborativa
                 </span>
               </div>
             </div>
@@ -384,7 +384,7 @@ export function WelcomePage() {
               ) : invitePreview ? (
                 <>
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-forest-700">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-forest-700">
                       <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>
                         {invitePreview.kind === "group"
@@ -527,7 +527,7 @@ export function WelcomePage() {
                   className="rounded-2xl border border-border-strong bg-surface p-4 shadow-xs space-y-3"
                 >
                   <div className="space-y-0.5">
-                    <p className="text-xs font-extrabold text-terracotta-600">
+                    <p className="text-xs font-bold text-terracotta-600">
                       Acceso rápido a la juntada
                     </p>
                     <h2 className="font-display text-lg font-semibold text-ink leading-snug">

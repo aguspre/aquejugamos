@@ -318,7 +318,7 @@ export function SessionsHubPage() {
       ) : (
         <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-extrabold text-ink-subtle">
+            <h2 className="text-xs font-bold text-ink-subtle">
               Próximas y en votación ({upcoming.length})
             </h2>
           </div>
@@ -604,7 +604,7 @@ export function SessionsHubPage() {
       {/* Past Sessions */}
       {past.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-xs font-extrabold text-ink-subtle">
+          <h2 className="text-xs font-bold text-ink-subtle">
             Juntadas pasadas ({past.length})
           </h2>
           <div className="space-y-2.5">

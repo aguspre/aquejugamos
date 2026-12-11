@@ -308,7 +308,7 @@ export function GroupsPage() {
             className="lg:col-span-5 space-y-3"
             aria-label="Lista de tus grupos"
           >
-            <h2 className="text-xs font-extrabold text-ink-subtle">
+            <h2 className="text-xs font-bold text-ink-subtle">
               Tus grupos ({groups.length})
             </h2>
 
@@ -458,7 +458,7 @@ export function GroupsPage() {
             <div className="rounded-2xl border border-forest-200 bg-forest-50/60 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-xs font-extrabold text-forest-900">
+                  <h3 className="text-xs font-bold text-forest-900">
                     Invitar amigos al grupo
                   </h3>
                   <p className="text-xs text-forest-700">
@@ -532,7 +532,7 @@ export function GroupsPage() {
             {/* Members Roster */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-extrabold text-ink-subtle">
+                <h3 className="text-xs font-bold text-ink-subtle">
                   Miembros y aporte a la ludoteca
                 </h3>
                 <span className="text-[11px] text-ink-subtle">

@@ -213,7 +213,7 @@ export function GroupSwitcher({ variant }: GroupSwitcherProps) {
             </div>
           ) : (
             <>
-              <div className="px-2.5 py-1.5 text-xs font-extrabold text-ink-subtle">
+              <div className="px-2.5 py-1.5 text-xs font-bold text-ink-subtle">
                 Tus grupos ({groups.length})
               </div>
 

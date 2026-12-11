@@ -230,7 +230,7 @@ export function StatusMonitorPage() {
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-forest-600">
-              Observabilidad & Diagnóstico
+              Observabilidad y diagnóstico
             </span>
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold ${statusTone.badge}`}
@@ -326,7 +326,7 @@ export function StatusMonitorPage() {
           {/* Card 1: API Latency */}
           <div className="rounded-2xl border border-border bg-surface p-4 space-y-3 shadow-[var(--shadow-card)]">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-ink-muted">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-muted">
                 <Zap className="h-4 w-4 text-forest-600" aria-hidden="true" />
                 Latencia API ({metrics.windowMinutes}m)
               </span>
@@ -350,7 +350,7 @@ export function StatusMonitorPage() {
           {/* Card 2: Postgres / Neon */}
           <div className="rounded-2xl border border-border bg-surface p-4 space-y-3 shadow-[var(--shadow-card)]">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-ink-muted">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-muted">
                 <Database className="h-4 w-4 text-teal-600" aria-hidden="true" />
                 PostgreSQL / Neon
               </span>
@@ -386,9 +386,9 @@ export function StatusMonitorPage() {
           {/* Card 3: Node Process & Event Loop */}
           <div className="rounded-2xl border border-border bg-surface p-4 space-y-3 shadow-[var(--shadow-card)]">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-ink-muted">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-muted">
                 <Cpu className="h-4 w-4 text-ochre-500" aria-hidden="true" />
-                Proceso Node
+                Proceso de Node
               </span>
               <span className="text-[11px] font-semibold text-ink-muted num-tabular">
                 Up {formatUptime(metrics.uptimeSeconds)}
@@ -412,9 +412,9 @@ export function StatusMonitorPage() {
           {/* Card 4: Egress & Compression */}
           <div className="rounded-2xl border border-border bg-surface p-4 space-y-3 shadow-[var(--shadow-card)]">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-ink-muted">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-muted">
                 <Server className="h-4 w-4 text-terracotta-500" aria-hidden="true" />
-                Tráfico & Red
+                Tráfico y red
               </span>
               <span className="inline-flex items-center gap-1 text-[10px] font-bold text-forest-700">
                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
@@ -592,7 +592,7 @@ export function StatusMonitorPage() {
                 id="routes-metrics-heading"
                 className="text-sm font-extrabold text-ink"
               >
-                Rendimiento por Endpoint (últimos {metrics.windowMinutes} min)
+                Rendimiento por endpoint (últimos {metrics.windowMinutes} min)
               </h2>
               <p className="text-xs text-ink-muted">
                 Percentiles y promedio de queries Prisma por ruta en el servidor.
@@ -627,7 +627,7 @@ export function StatusMonitorPage() {
               className="overflow-x-auto max-h-96 rounded-2xl border border-border focus-visible:outline-2 focus-visible:outline-forest-600"
             >
               <table className="w-full border-collapse text-left text-xs">
-                <thead className="sticky top-0 z-10 bg-canvas-subtle text-xs font-extrabold text-ink-muted border-b border-border">
+                <thead className="sticky top-0 z-10 bg-canvas-subtle text-xs font-bold text-ink-muted border-b border-border">
                   <tr>
                     <th scope="col" className="px-3.5 py-2.5">
                       Ruta
