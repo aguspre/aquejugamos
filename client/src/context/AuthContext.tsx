@@ -89,7 +89,9 @@ interface AuthContextValue {
   updateAccountProfile: (patch: {
     displayName?: string;
     bggUsername?: string | null;
-  }) => Promise<void>;
+    phone?: string | null;
+    showPhoneOnSale?: boolean;
+  }) => Promise<BackendUserProfile | null>;
   getIdToken: (forceRefresh?: boolean) => Promise<string | null>;
 }
 
@@ -530,23 +532,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [syncWithBackend]);
 
   const updateAccountProfile = useCallback(
-    async (patch: { displayName?: string; bggUsername?: string | null }) => {
+    async (patch: {
+      displayName?: string;
+      bggUsername?: string | null;
+      phone?: string | null;
+      showPhoneOnSale?: boolean;
+    }) => {
       const current = firebaseAuth.currentUser;
-      if (!current) return;
+      if (!current) return null;
 
-      if (
-        patch.displayName &&
-        patch.displayName.trim() !== current.displayName
-      ) {
+      // El backend es la fuente de verdad (y valida): guardamos ahí primero.
+      const { user: updated } = await authApi.updateMe(patch);
+
+      // Firebase es solo un espejo del nombre; si falla no invalidamos el guardado.
+      if (updated.displayName !== current.displayName) {
         await firebaseUpdateProfile(current, {
-          displayName: patch.displayName.trim(),
-        });
+          displayName: updated.displayName,
+        }).catch(() => undefined);
       }
 
-      const { user: updated } = await authApi.updateMe(patch);
       setRegisteredUser(updated);
       setBackendSyncStatus("synced");
       setBackendSyncError(null);
+      return updated;
     },
     [],
   );

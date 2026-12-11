@@ -3,6 +3,7 @@ import type {
   ProposalStatus,
   RecurrenceFrequency,
   PublicOwner,
+  PublicSaleContact,
   PublicSaleItem,
   PublicWishlistItem,
   RsvpStatus,
@@ -39,6 +40,10 @@ import type {
 export interface AuthUserResponse extends ApiUserSummary {
   email: string;
   firebaseUid?: string | null;
+  /** Teléfono E.164 (+5491112345678). Solo viene en el perfil propio. */
+  phone?: string | null;
+  /** Opt-in: mostrar el teléfono en el catálogo público de venta. */
+  showPhoneOnSale?: boolean;
   lastBggSyncAt: string | null;
   createdAt: string;
   isAdmin?: boolean;
@@ -292,6 +297,8 @@ export const authApi = {
     displayName?: string;
     avatarUrl?: string | null;
     bggUsername?: string | null;
+    phone?: string | null;
+    showPhoneOnSale?: boolean;
   }) =>
     apiRequest<{ user: AuthUserResponse }>('/api/auth/me', {
       method: 'PATCH',
@@ -406,7 +413,7 @@ export const shareApi = {
 
 export const publicApi = {
   sale: (token: string) =>
-    apiRequest<{ owner: PublicOwner; items: PublicSaleItem[] }>(
+    apiRequest<{ owner: PublicOwner; items: PublicSaleItem[]; contact: PublicSaleContact | null }>(
       `/api/public/sale/${encodeURIComponent(token)}`,
     ),
   wishlist: (token: string) =>
