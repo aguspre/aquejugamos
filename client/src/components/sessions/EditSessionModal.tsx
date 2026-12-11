@@ -139,13 +139,13 @@ export function EditSessionModal({
               <div className="min-w-0">
                 <span
                   id="edit-session-eyebrow"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-forest-600"
+                  className="block text-xs font-bold text-forest-600"
                 >
                   Editar juntada
                 </span>
                 <h2
                   id="edit-session-title"
-                  className="font-[var(--font-display)] text-lg font-bold text-ink truncate"
+                  className="font-display text-lg font-semibold text-ink truncate"
                 >
                   {session.title}
                 </h2>
@@ -181,7 +181,7 @@ export function EditSessionModal({
             <div className="space-y-1.5">
               <label
                 htmlFor="edit-session-title-input"
-                className="block text-xs font-bold uppercase tracking-wider text-ink-muted"
+                className="block text-xs font-bold text-ink-muted"
               >
                 Título de la juntada
               </label>
@@ -203,7 +203,7 @@ export function EditSessionModal({
               <div className="min-w-0 space-y-1.5">
                 <label
                   htmlFor="edit-session-date-input"
-                  className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-ink-muted"
+                  className="flex items-center gap-1 text-xs font-bold text-ink-muted"
                 >
                   <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                   Fecha y hora
@@ -222,7 +222,7 @@ export function EditSessionModal({
               <div className="min-w-0 space-y-1.5">
                 <label
                   htmlFor="edit-session-location-input"
-                  className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-ink-muted"
+                  className="flex items-center gap-1 text-xs font-bold text-ink-muted"
                 >
                   <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                   Lugar

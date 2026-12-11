@@ -431,7 +431,7 @@ export function LibraryPage() {
               </span>
             )}
           </div>
-          <h1 className="font-[var(--font-display)] text-3xl sm:text-4xl font-bold tracking-tight text-ink">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-ink">
             Mi Ludoteca
           </h1>
           <p className="text-sm text-ink-muted">
@@ -506,7 +506,7 @@ export function LibraryPage() {
           <div className="flex-1 min-w-0">
             <label
               htmlFor="bgg-username-inline"
-              className="block text-xs font-bold uppercase tracking-wider text-forest-900 mb-1"
+              className="block text-xs font-bold text-forest-900 mb-1"
             >
               Usuario de BoardGameGeek
             </label>
@@ -638,7 +638,7 @@ export function LibraryPage() {
             <Sparkles className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="space-y-1">
-            <h2 className="font-[var(--font-display)] text-2xl font-bold text-ink">
+            <h2 className="font-display text-2xl font-semibold text-ink">
               Tu ludoteca está vacía
             </h2>
             <p className="text-sm text-ink-muted max-w-md mx-auto">
@@ -735,7 +735,7 @@ export function LibraryPage() {
           {/* Game Grid */}
           {filteredGames.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border-strong bg-surface/70 px-6 py-12 text-center space-y-2">
-              <p className="font-[var(--font-display)] text-lg font-bold text-ink">
+              <p className="font-display text-lg font-semibold text-ink">
                 No encontramos juegos con esos filtros
               </p>
               <p className="text-sm text-ink-muted">
@@ -831,7 +831,7 @@ export function LibraryPage() {
           selectedEntry?.status === "owned" ? (
             <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-canvas p-3">
               <div className="min-w-0">
-                <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-subtle">
+                <span className="block text-xs font-bold text-ink-subtle">
                   Catálogo de venta
                 </span>
                 <span className="block truncate text-sm font-semibold text-ink">
@@ -913,12 +913,12 @@ export function LibraryPage() {
                 className="h-12 w-12 shrink-0 rounded-xl object-cover border border-border bg-canvas-subtle"
               />
               <div className="min-w-0 flex-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-terracotta-600">
+                <span className="text-xs font-bold text-terracotta-600">
                   Quitar de mi ludoteca
                 </span>
                 <h2
                   id="remove-game-title"
-                  className="font-[var(--font-display)] text-lg font-bold text-ink"
+                  className="font-display text-lg font-semibold text-ink"
                 >
                   ¿Eliminar “{gameToRemove.name}”?
                 </h2>
@@ -987,12 +987,12 @@ export function LibraryPage() {
           <div className="relative z-10 flex max-h-[85dvh] w-full sm:max-w-xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-border bg-surface shadow-[var(--shadow-floating)]">
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-forest-600">
+                <span className="text-xs font-bold text-forest-600">
                   BoardGameGeek XML API2
                 </span>
                 <h2
                   id="add-bgg-title"
-                  className="font-[var(--font-display)] text-xl font-bold text-ink"
+                  className="font-display text-xl font-semibold text-ink"
                 >
                   Buscar e importar juego
                 </h2>

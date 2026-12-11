@@ -151,10 +151,10 @@ export function AppShell({ children }: AppShellProps) {
               <Dices className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
-              <span className="block font-[var(--font-display)] text-lg font-bold leading-tight text-ink tracking-tight">
+              <span className="block font-display text-lg font-semibold leading-tight text-ink tracking-tight">
                 ¿A qué jugamos?
               </span>
-              <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
+              <span className="block text-xs font-semibold text-ink-subtle">
                 Ludoteca Colaborativa
               </span>
             </div>

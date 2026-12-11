@@ -145,12 +145,12 @@ export function GameDetailDrawer({
         {/* Scrollable Details */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-ink-subtle num-tabular">
+            <p className="text-xs font-semibold text-ink-subtle num-tabular">
               Año {game.yearPublished} · BGG #{game.bggId}
             </p>
             <h2
               id="drawer-game-title"
-              className="mt-1 font-[var(--font-display)] text-2xl font-bold text-ink"
+              className="mt-1 font-display text-2xl font-semibold text-ink"
             >
               {game.name}
               <LanguageBadge
@@ -164,7 +164,7 @@ export function GameDetailDrawer({
           {/* Collection Status Switcher (when in Library) */}
           {status && onUpdateStatus && (
             <div className="space-y-2">
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-subtle">
+              <span className="block text-xs font-bold text-ink-subtle">
                 Estado en tu ludoteca
               </span>
               <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-border bg-canvas p-1">
@@ -195,7 +195,7 @@ export function GameDetailDrawer({
             <div className="space-y-2">
               <label
                 htmlFor="drawer-language-select"
-                className="block text-[11px] font-bold uppercase tracking-wider text-ink-subtle"
+                className="block text-xs font-bold text-ink-subtle"
               >
                 Idioma de tu copia
               </label>
@@ -220,7 +220,7 @@ export function GameDetailDrawer({
           {/* Core Stats */}
           <div className="grid grid-cols-2 gap-2.5">
             <div className="rounded-xl border border-border bg-canvas/70 p-3 space-y-1.5">
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-subtle">
+              <span className="block text-xs font-bold text-ink-subtle">
                 Jugadores
               </span>
               <PlayerCountBadge
@@ -232,7 +232,7 @@ export function GameDetailDrawer({
               />
             </div>
             <div className="rounded-xl border border-border bg-canvas/70 p-3 space-y-1.5">
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-subtle">
+              <span className="block text-xs font-bold text-ink-subtle">
                 Duración
               </span>
               <span className="inline-flex items-center gap-1.5 text-sm font-bold text-ink num-tabular">
@@ -243,7 +243,7 @@ export function GameDetailDrawer({
           </div>
 
           <div className="space-y-2">
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-subtle">
+            <span className="block text-xs font-bold text-ink-subtle">
               Complejidad (Weight BGG)
             </span>
             <WeightIndicator weight={game.weight} variant="detailed" />
@@ -264,7 +264,7 @@ export function GameDetailDrawer({
 
           {/* Mechanics */}
           <div className="space-y-2">
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-subtle">
+            <span className="block text-xs font-bold text-ink-subtle">
               Mecánicas
             </span>
             <div className="flex flex-wrap gap-1.5">
@@ -281,7 +281,7 @@ export function GameDetailDrawer({
 
           {owners && owners.length > 0 && (
             <div className="space-y-2 rounded-xl border border-border bg-canvas/60 p-3.5">
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-subtle">
+              <span className="block text-xs font-bold text-ink-subtle">
                 Disponible en el grupo
               </span>
               <OwnerAvatarStack owners={owners} size="md" />
@@ -294,7 +294,7 @@ export function GameDetailDrawer({
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="drawer-personal-notes"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-ink-subtle"
+                  className="block text-xs font-bold text-ink-subtle"
                 >
                   Notas personales
                 </label>
@@ -318,7 +318,7 @@ export function GameDetailDrawer({
           ) : (
             notes && (
               <div className="space-y-1.5 rounded-xl border border-border bg-canvas/60 p-3.5">
-                <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-subtle">
+                <span className="block text-xs font-bold text-ink-subtle">
                   Notas personales
                 </span>
                 <p className="text-sm text-ink-muted leading-relaxed">{notes}</p>

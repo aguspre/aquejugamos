@@ -57,9 +57,12 @@
   --shadow-card-hover: 0 2px 6px rgba(31, 36, 33, 0.07), 0 12px 24px -8px rgba(31, 36, 33, 0.11);
   --shadow-floating: 0 12px 32px -8px rgba(31, 36, 33, 0.16), 0 2px 6px rgba(31, 36, 33, 0.06);
 
-  /* Radii */
-  --radius-card: 1rem;
-  --radius-control: 0.75rem;
+  /* Radii: más contenidos que los de Tailwind (12/16/24px) para un look menos inflado */
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 0.875rem;
+  --radius-card: 0.75rem;
+  --radius-control: 0.625rem;
 }
 
 /* Paleta oscura: se redefinen los mismos tokens, así los componentes no cambian */
@@ -107,9 +110,6 @@
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 12px -4px rgba(0, 0, 0, 0.4);
   --shadow-card-hover: 0 2px 6px rgba(0, 0, 0, 0.4), 0 12px 24px -8px rgba(0, 0, 0, 0.5);
   --shadow-floating: 0 12px 32px -8px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.4);
-
-  --body-glow-a: rgba(47, 124, 95, 0.16);
-  --body-glow-b: rgba(224, 115, 74, 0.08);
 }
 
 /*
@@ -199,10 +199,6 @@
 
   body {
     overflow-wrap: break-word;
-    background-image:
-      radial-gradient(at 0% 0%, var(--body-glow-a, rgba(220, 236, 228, 0.42)) 0px, transparent 48%),
-      radial-gradient(at 100% 0%, var(--body-glow-b, rgba(250, 225, 212, 0.28)) 0px, transparent 42%);
-    background-attachment: fixed;
     min-height: 100dvh;
   }
 

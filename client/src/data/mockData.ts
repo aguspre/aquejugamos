@@ -160,7 +160,7 @@ export const MOCK_GAMES: Game[] = [
       accentB: '#E7B45A',
       ink: '#FAF8F4',
       motif: 'hex',
-      tag: 'NATURALEZA',
+      tag: 'Naturaleza',
     },
   ),
   makeGame(
@@ -185,7 +185,7 @@ export const MOCK_GAMES: Game[] = [
       accentB: '#E07A5F',
       ink: '#FAF8F4',
       motif: 'hex',
-      tag: 'PAISAJE',
+      tag: 'Paisaje',
     },
   ),
   makeGame(
@@ -210,7 +210,7 @@ export const MOCK_GAMES: Game[] = [
       accentB: '#5EC2D6',
       ink: '#FAF8F4',
       motif: 'tiles',
-      tag: 'ABSTRACTO',
+      tag: 'Abstracto',
     },
   ),
   makeGame(
@@ -235,7 +235,7 @@ export const MOCK_GAMES: Game[] = [
       accentB: '#D97254',
       ink: '#FAF8F4',
       motif: 'wings',
-      tag: 'ENGINE',
+      tag: 'Engine',
     },
   ),
   makeGame(
@@ -261,7 +261,7 @@ export const MOCK_GAMES: Game[] = [
       accentB: '#F2C97D',
       ink: '#FAF8F4',
       motif: 'wings',
-      tag: 'EXPANSIÓN',
+      tag: 'Expansión',
     },
   ),
   makeGame(
@@ -286,7 +286,7 @@ export const MOCK_GAMES: Game[] = [
       accentB: '#3E7C85',
       ink: '#FAF8F4',
       motif: 'arch',
-      tag: 'CIVILIZACIÓN',
+      tag: 'Civilización',
     },
   ),
   makeGame(
@@ -311,7 +311,7 @@ export const MOCK_GAMES: Game[] = [
       accentB: '#FAF8F4',
       ink: '#FAF8F4',
       motif: 'track',
-      tag: 'CARRERAS',
+      tag: 'Carreras',
     },
   ),
   makeGame(
@@ -336,7 +336,7 @@ export const MOCK_GAMES: Game[] = [
       accentB: '#2A6273',
       ink: '#FAF8F4',
       motif: 'cards',
-      tag: 'FILLER',
+      tag: 'Filler',
     },
   ),
   makeGame(
@@ -361,7 +361,7 @@ export const MOCK_GAMES: Game[] = [
       accentB: '#4A93B8',
       ink: '#FAF8F4',
       motif: 'grid',
-      tag: 'PARTY',
+      tag: 'Party',
     },
   ),
   makeGame(
@@ -386,7 +386,7 @@ export const MOCK_GAMES: Game[] = [
       accentB: '#E6C260',
       ink: '#FAF8F4',
       motif: 'forest',
-      tag: 'ASIMÉTRICO',
+      tag: 'Asimétrico',
     },
   ),
   makeGame(
@@ -411,7 +411,7 @@ export const MOCK_GAMES: Game[] = [
       accentB: '#6FB8C9',
       ink: '#FAF8F4',
       motif: 'orbit',
-      tag: 'EURO PESADO',
+      tag: 'Euro pesado',
     },
   ),
   makeGame(
@@ -436,7 +436,7 @@ export const MOCK_GAMES: Game[] = [
       accentB: '#C85A32',
       ink: '#FAF8F4',
       motif: 'gears',
-      tag: 'ECONÓMICO',
+      tag: 'Económico',
     },
   ),
 ];

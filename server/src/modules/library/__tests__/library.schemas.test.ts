@@ -26,6 +26,10 @@ describe('updateLibraryItemSchema nameEs', () => {
     expect(updateLibraryItemSchema.parse({}).nameEs).toBeUndefined();
   });
 
+  it('quita caracteres de control y de dirección', () => {
+    expect(updateLibraryItemSchema.parse({ nameEs: 'Azul\u0000\u202E' }).nameEs).toBe('Azul');
+  });
+
   it('rechaza nombres de más de 200 caracteres', () => {
     expect(updateLibraryItemSchema.safeParse({ nameEs: 'a'.repeat(201) }).success).toBe(false);
   });

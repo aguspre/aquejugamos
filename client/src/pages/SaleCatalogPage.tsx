@@ -10,6 +10,7 @@ import { Sheet } from '../components/ui/Sheet';
 import { useAppState } from '../context/AppStateContext';
 import { useAuth } from '../context/AuthContext';
 import type { LibraryGameItem } from '../types/domain';
+import { isGameLanguage } from '../utils/gameLanguage';
 import { formatPrice, saleConditionLabel, saleGameTitle } from '../utils/sale';
 
 function normalize(text: string) {
@@ -57,7 +58,7 @@ export function SaleCatalogPage() {
     const query = normalize(pickerQuery.trim());
     return library
       .filter((game) => game.status === 'owned' && !game.forSale)
-      .filter((game) => !query || normalize(game.name).includes(query))
+      .filter((game) => !query || normalize(`${game.name} ${game.nameEs ?? ''}`).includes(query))
       .sort((a, b) => a.name.localeCompare(b.name, 'es'));
   }, [library, pickerQuery]);
 
@@ -108,7 +109,7 @@ export function SaleCatalogPage() {
 
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <h1 className="font-[var(--font-display)] text-3xl font-bold tracking-tight text-ink">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">
             Catálogo de venta
           </h1>
           <p className="text-sm text-ink-muted">
@@ -164,7 +165,7 @@ export function SaleCatalogPage() {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-forest-50 text-forest-700">
             <Tag className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h2 className="font-[var(--font-display)] text-xl font-bold text-ink">Todavía no publicaste juegos</h2>
+          <h2 className="font-display text-xl font-semibold text-ink">Todavía no publicaste juegos</h2>
           <p className="mx-auto max-w-md text-sm text-ink-muted">
             Tocá <strong>Poner un juego en venta</strong>, elegí uno de tu colección y cargale precio y
             estado. También podés hacerlo desde la ficha de cada juego en Mis juegos.
@@ -191,7 +192,7 @@ export function SaleCatalogPage() {
                 )}
                 <div className="min-w-0 flex-1 space-y-1">
                   <h3 className="text-sm font-bold leading-snug text-ink line-clamp-2">{title}</h3>
-                  {(condition || game.language) && (
+                  {(condition || isGameLanguage(game.language)) && (
                     <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted">
                       {condition && <span>{condition}</span>}
                       <SaleLanguageDetail language={game.language} />

@@ -482,7 +482,7 @@ export function SessionRoomPage() {
   if (!session) {
     return (
       <div className="rounded-2xl border border-border bg-surface p-8 text-center space-y-3">
-        <h1 className="font-[var(--font-display)] text-2xl font-bold text-ink">
+        <h1 className="font-display text-2xl font-semibold text-ink">
           {errorMsg ?? "Juntada no encontrada"}
         </h1>
         <Link
@@ -1107,7 +1107,7 @@ export function SessionRoomPage() {
               )}
             </div>
 
-            <h1 className="font-[var(--font-display)] text-2xl sm:text-3xl font-bold tracking-tight text-ink">
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
               {session.title}
             </h1>
 
@@ -1360,12 +1360,12 @@ export function SessionRoomPage() {
                   <Trophy className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div>
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-ochre-700">
+                  <span className="text-xs font-extrabold text-ochre-700">
                     {acceptedProposals.length > 0
                       ? "¡Mesa definida!"
                       : "¡Mesa definida por votación!"}
                   </span>
-                  <h2 className="font-[var(--font-display)] text-lg sm:text-xl font-bold text-ink">
+                  <h2 className="font-display text-lg sm:text-xl font-semibold text-ink">
                     {finalLineup.map((w) => w.game.name).join(" · ")}
                   </h2>
                   <p className="text-xs text-ink-muted mt-0.5">
@@ -1492,7 +1492,7 @@ export function SessionRoomPage() {
                     <CheckCircle2 className="h-4.5 w-4.5" aria-hidden="true" />
                   </span>
                   <div>
-                    <h2 className="font-[var(--font-display)] text-base sm:text-lg font-bold text-forest-900 leading-tight">
+                    <h2 className="font-display text-base sm:text-lg font-semibold text-forest-900 leading-tight">
                       Confirmados para la mesa ({acceptedProposals.length})
                     </h2>
                     <p className="text-xs text-forest-700 num-tabular">
@@ -1535,7 +1535,7 @@ export function SessionRoomPage() {
                             <button
                               type="button"
                               onClick={() => setSelectedGame(proposal.game)}
-                              className="text-left font-[var(--font-display)] text-base sm:text-lg font-bold text-ink hover:text-forest-600 transition-colors"
+                              className="text-left font-display text-base sm:text-lg font-semibold text-ink hover:text-forest-600 transition-colors"
                             >
                               {proposal.game.name}
                             </button>
@@ -1684,7 +1684,7 @@ export function SessionRoomPage() {
           {/* Open Proposals in Voting */}
           {session.proposals.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border-strong bg-surface/70 px-6 py-12 text-center space-y-3">
-              <p className="font-[var(--font-display)] text-xl font-bold text-ink">
+              <p className="font-display text-xl font-semibold text-ink">
                 Todavía no hay juegos propuestos
               </p>
               <p className="text-sm text-ink-muted max-w-md mx-auto">
@@ -1703,7 +1703,7 @@ export function SessionRoomPage() {
             </div>
           ) : openProposals.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border-strong bg-surface/70 px-6 py-8 text-center space-y-2.5">
-              <p className="font-[var(--font-display)] text-lg font-bold text-ink">
+              <p className="font-display text-lg font-semibold text-ink">
                 Todos los juegos propuestos ya están confirmados
               </p>
               {!isLocked && !isClosed && !reachedProposalLimit && (
@@ -1727,7 +1727,7 @@ export function SessionRoomPage() {
             <div className="space-y-3">
               {acceptedProposals.length > 0 && (
                 <div className="flex items-center justify-between pt-1">
-                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-ink-subtle">
+                  <h2 className="text-xs font-extrabold text-ink-subtle">
                     En votación ({openProposals.length})
                   </h2>
                 </div>
@@ -1787,7 +1787,7 @@ export function SessionRoomPage() {
                             <button
                               type="button"
                               onClick={() => setSelectedGame(proposal.game)}
-                              className="text-left font-[var(--font-display)] text-lg sm:text-xl font-bold text-ink hover:text-forest-600 transition-colors"
+                              className="text-left font-display text-lg sm:text-xl font-semibold text-ink hover:text-forest-600 transition-colors"
                             >
                               {proposal.game.name}
                             </button>
@@ -2119,7 +2119,7 @@ export function SessionRoomPage() {
             </div>
           ) : filteredPool.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border-strong bg-surface/70 px-6 py-12 text-center space-y-2">
-              <p className="font-[var(--font-display)] text-lg font-bold text-ink">
+              <p className="font-display text-lg font-semibold text-ink">
                 No hay juegos compatibles en el pool
               </p>
               <p className="text-sm text-ink-muted">
@@ -2226,13 +2226,13 @@ export function SessionRoomPage() {
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="space-y-0.5">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-teal-700">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700">
                 <History className="h-3.5 w-3.5" aria-hidden="true" />
                 Serie recurrente
               </span>
               <h2
                 id="series-history-heading"
-                className="font-[var(--font-display)] text-lg font-bold text-ink"
+                className="font-display text-lg font-semibold text-ink"
               >
                 Otras fechas de esta serie ({session.seriesHistory!.length})
               </h2>
@@ -2309,14 +2309,14 @@ export function SessionRoomPage() {
           <div className="p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-0.5">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-teal-700">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700">
                   <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
                   Serie{" "}
                   {RECURRENCE_LABEL[session.series.frequency].toLowerCase()}
                 </span>
                 <h3
                   id="advance-series-title"
-                  className="font-[var(--font-display)] text-lg font-bold text-ink"
+                  className="font-display text-lg font-semibold text-ink"
                 >
                   ¿Finalizar esta fecha y abrir la próxima?
                 </h3>
@@ -2405,12 +2405,12 @@ export function SessionRoomPage() {
                 className="h-12 w-16 rounded-xl object-cover"
               />
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-forest-600">
+                <span className="text-xs font-bold text-forest-600">
                   Proponer para esta juntada
                 </span>
                 <h3
                   id="propose-note-title"
-                  className="font-[var(--font-display)] text-lg font-bold text-ink"
+                  className="font-display text-lg font-semibold text-ink"
                 >
                   {proposingGame.name}
                 </h3>
@@ -2430,7 +2430,7 @@ export function SessionRoomPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="proposal-note-input"
-                className="block text-xs font-bold uppercase tracking-wider text-ink-muted"
+                className="block text-xs font-bold text-ink-muted"
               >
                 Nota opcional para el grupo
               </label>
@@ -2500,12 +2500,12 @@ export function SessionRoomPage() {
                 className="h-12 w-12 shrink-0 rounded-xl object-cover border border-border bg-canvas-subtle"
               />
               <div className="min-w-0 flex-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-terracotta-600">
+                <span className="text-xs font-bold text-terracotta-600">
                   Quitar de la votación
                 </span>
                 <h3
                   id="remove-proposal-title"
-                  className="font-[var(--font-display)] text-lg font-bold text-ink"
+                  className="font-display text-lg font-semibold text-ink"
                 >
                   ¿Quitar “{proposalToRemove.game.name}”?
                 </h3>

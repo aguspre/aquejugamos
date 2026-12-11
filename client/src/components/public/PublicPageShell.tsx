@@ -13,7 +13,7 @@ export function PublicPageShell({ children }: { children: ReactNode }) {
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest-600 text-white">
               <Dices className="h-5 w-5" aria-hidden="true" />
             </span>
-            <span className="font-[var(--font-display)] text-base font-bold tracking-tight">
+            <span className="font-display text-base font-semibold tracking-tight">
               ¿A qué jugamos?
             </span>
           </Link>
@@ -43,7 +43,7 @@ export function PublicPageShell({ children }: { children: ReactNode }) {
 export function PublicState({ title, description }: { title: string; description: string }) {
   return (
     <div className="mx-auto max-w-md rounded-3xl border border-border bg-surface px-6 py-12 text-center space-y-2 shadow-[var(--shadow-card)]">
-      <h1 className="font-[var(--font-display)] text-xl font-bold text-ink">{title}</h1>
+      <h1 className="font-display text-xl font-semibold text-ink">{title}</h1>
       <p className="text-sm text-ink-muted">{description}</p>
     </div>
   );

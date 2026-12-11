@@ -264,7 +264,7 @@ export function FilterChipBar({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 pt-0.5">
         {/* Players */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-ink-subtle mr-0.5">
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-ink-subtle mr-0.5">
             <Users className="h-3.5 w-3.5" aria-hidden="true" />
             Jug.
           </span>
@@ -308,7 +308,7 @@ export function FilterChipBar({
 
         {/* Max Playing Time */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-ink-subtle mr-0.5">
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-ink-subtle mr-0.5">
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
             Tiempo
           </span>
@@ -341,7 +341,7 @@ export function FilterChipBar({
 
         {/* Complexity / Weight */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-ink-subtle mr-0.5">
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-ink-subtle mr-0.5">
             <Dices className="h-3.5 w-3.5" aria-hidden="true" />
             Peso
           </span>

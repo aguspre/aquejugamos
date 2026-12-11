@@ -81,7 +81,7 @@ export function AuthModal() {
           <div>
             <h1
               id="auth-dialog-title"
-              className="font-[var(--font-display)] text-xl font-bold leading-tight text-ink"
+              className="font-display text-xl font-semibold leading-tight text-ink"
             >
               {mode === 'signin'
                 ? 'Iniciar sesión'

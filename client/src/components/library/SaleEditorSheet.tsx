@@ -168,7 +168,7 @@ export function SaleEditorSheet({ game, onClose, onSave }: SaleEditorSheetProps)
               <option value="">Sin especificar</option>
               {GAME_LANGUAGES.map((code) => (
                 <option key={code} value={code}>
-                  {GAME_LANGUAGE_META[code].flag} {GAME_LANGUAGE_META[code].label}
+                  {GAME_LANGUAGE_META[code].label} {GAME_LANGUAGE_META[code].flag}
                 </option>
               ))}
             </select>

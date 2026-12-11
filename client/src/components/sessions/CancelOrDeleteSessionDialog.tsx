@@ -120,13 +120,13 @@ export function CancelOrDeleteSessionDialog({
             <div className="min-w-0">
               <span
                 id="manage-session-delete-eyebrow"
-                className="text-[11px] font-bold uppercase tracking-wider text-terracotta-600"
+                className="text-xs font-bold text-terracotta-600"
               >
                 {canCancel ? 'Cancelar o eliminar juntada' : 'Eliminar juntada'}
               </span>
               <h2
                 id="manage-session-delete-title"
-                className="font-[var(--font-display)] text-lg font-bold text-ink"
+                className="font-display text-lg font-semibold text-ink"
               >
                 “{session.title}”
               </h2>

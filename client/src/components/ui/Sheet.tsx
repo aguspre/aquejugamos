@@ -99,13 +99,13 @@ export function Sheet({ open, onClose, eyebrow, title, children, footer, locked 
         <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0">
             {eyebrow && (
-              <span className="text-[11px] font-bold uppercase tracking-wider text-forest-600">
+              <span className="text-xs font-bold text-forest-600">
                 {eyebrow}
               </span>
             )}
             <h2
               id={titleId}
-              className="font-[var(--font-display)] text-xl font-bold text-ink leading-tight"
+              className="font-display text-xl font-semibold text-ink leading-tight"
             >
               {title}
             </h2>

@@ -137,7 +137,7 @@ function SeriesInviteRoute() {
             <AlertCircle className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="space-y-1">
-            <h1 className="font-[var(--font-display)] text-xl font-bold text-ink">
+            <h1 className="font-display text-xl font-semibold text-ink">
               No se pudo abrir la juntada
             </h1>
             <p className="text-sm text-ink-muted">

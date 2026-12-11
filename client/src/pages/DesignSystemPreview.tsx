@@ -82,7 +82,7 @@ export function DesignSystemPreview() {
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             Pasos 1 y 2 · Sistema de Diseño "Tactile Tabletop"
           </span>
-          <h1 className="font-[var(--font-display)] text-3xl sm:text-4xl font-bold tracking-tight text-ink">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-ink">
             Tokens, Componentes & Mocks
           </h1>
           <p className="max-w-2xl text-sm sm:text-base text-ink-muted">
@@ -134,7 +134,7 @@ export function DesignSystemPreview() {
         {/* Palette Swatches */}
         <div className="lg:col-span-5 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-ink-subtle">
+            <h2 className="text-sm font-extrabold text-ink-subtle">
               Paleta & Superficies
             </h2>
             <span className="text-xs font-medium text-ink-subtle">Warm Paper + Forest</span>
@@ -161,7 +161,7 @@ export function DesignSystemPreview() {
         {/* Atomic Metadata Badges Specimen */}
         <div className="lg:col-span-7 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-ink-subtle">
+            <h2 className="text-sm font-extrabold text-ink-subtle">
               Componentes Atómicos
             </h2>
             <span className="text-xs font-medium text-ink-subtle">tabular-nums</span>
@@ -214,7 +214,7 @@ export function DesignSystemPreview() {
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <h2 className="font-[var(--font-display)] text-2xl font-bold text-ink">
+            <h2 className="font-display text-2xl font-semibold text-ink">
               {mode === 'session_pool'
                 ? 'Pool Combinado de Asistentes (Preview)'
                 : 'Mi Ludoteca Personal (Preview)'}
@@ -263,7 +263,7 @@ export function DesignSystemPreview() {
 
         {filteredGames.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border-strong bg-surface/70 px-6 py-12 text-center space-y-2">
-            <p className="font-[var(--font-display)] text-lg font-bold text-ink">
+            <p className="font-display text-lg font-semibold text-ink">
               Ningún juego coincide con esos filtros
             </p>
             <p className="text-sm text-ink-muted">

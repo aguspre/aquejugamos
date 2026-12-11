@@ -58,8 +58,9 @@ export const updateLibraryItemSchema = z.object({
   /** Nombre en español de la copia; vacío lo borra (se usa el nombre de BGG). */
   nameEs: z
     .string()
-    .trim()
-    .max(200, 'El nombre puede tener hasta 200 caracteres')
+    // Sin caracteres de control ni de dirección (Postgres rechaza NUL; los bidi engañan).
+    .transform((value) => value.replace(/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, ''))
+    .pipe(z.string().trim().max(200, 'El nombre puede tener hasta 200 caracteres'))
     .transform((value) => value || null)
     .nullable()
     .optional(),

@@ -73,7 +73,7 @@ export function PublicSalePage() {
     const withTitles = items.map((item) => ({
       item,
       title: saleGameTitle(item.game.name, item.nameEs, item.language),
-    }));
+    })).sort((a, b) => a.title.localeCompare(b.title, 'es'));
     return q
       ? withTitles.filter(({ title, item }) =>
           normalize(`${title} ${item.game.name}`).includes(q),
@@ -111,10 +111,10 @@ export function PublicSalePage() {
               className="h-12 w-12 text-base"
             />
             <div className="min-w-0">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-forest-600">
+              <span className="text-xs font-bold text-forest-600">
                 Catálogo de venta
               </span>
-              <h1 className="font-[var(--font-display)] text-2xl sm:text-3xl font-bold tracking-tight text-ink">
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
                 Juegos de {owner.displayName}
               </h1>
               <p className="text-sm text-ink-muted">

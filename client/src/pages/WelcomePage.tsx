@@ -36,22 +36,22 @@ const PROJECT_PILLARS = [
     title: "Ludoteca grupal + BGG",
     description:
       "Sincronizá tu colección desde BoardGameGeek y unila con la de tus amigos en un solo catálogo.",
-    accentClass: "bg-ochre-500/20 text-ochre-100 border-ochre-500/35",
+    // Colores fijos: el panel es siempre oscuro, no deben seguir al tema.
+    iconClass: "text-[#E9C98D]",
   },
   {
     icon: Vote,
     title: "Juntadas y votación",
     description:
       "Filtrá juegos compatibles según quiénes confirman y voten con voto simple, multi-voto o Top 3.",
-    accentClass:
-      "bg-terracotta-500/25 text-terracotta-100 border-terracotta-500/35",
+    iconClass: "text-[#F2A889]",
   },
   {
     icon: History,
     title: "Historial y estadísticas",
     description:
       "Registrá partidas, puntajes y ganadores para saber qué títulos ven más mesa en tu grupo.",
-    accentClass: "bg-teal-700/35 text-teal-100 border-teal-100/25",
+    iconClass: "text-[#9FD1DF]",
   },
 ] as const;
 
@@ -255,42 +255,19 @@ export function WelcomePage() {
          ================================================================ */}
       <section
         aria-label="Presentación de ¿A qué jugamos?"
-        className="relative lg:col-span-2 overflow-hidden flex flex-col justify-between min-h-[26rem] sm:min-h-[30rem] lg:min-h-dvh bg-forest-900 text-white"
+        className="relative lg:col-span-2 overflow-hidden flex flex-col justify-between min-h-[26rem] sm:min-h-[30rem] lg:min-h-dvh bg-[#1E4D3B] dark:bg-[#17352A] text-white"
       >
-        {/* Full-bleed Ludoteca Cover Image (LCP candidate) */}
-        <img
-          src="/images/welcome-ludoteca.svg"
-          alt="Estanterías de madera de una ludoteca llena de cajas de juegos de mesa y una mesa con dados, meeples y losetas hexagonales"
-          fetchPriority="high"
-          decoding="async"
-          width={1600}
-          height={1100}
-          className="absolute inset-0 h-full w-full object-cover object-center select-none pointer-events-none"
-        />
-
-        {/* Layered Backdrop Scrim + Soft Glass Wash for Crisp Readability */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-br from-[#0B1E17]/88 via-[#102920]/72 to-[#1B1D1A]/58 backdrop-blur-[1.5px]"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#081611]/92 via-transparent to-[#0A1A14]/45"
-        />
-
         {/* Foreground Editorial Content */}
         <div className="relative z-10 flex flex-1 flex-col justify-between gap-8 px-6 py-7 sm:px-10 sm:py-10 xl:px-14 xl:py-12">
           {/* Top Brand Bar */}
           <header className="flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-forest-600 text-white shadow-md ring-1 ring-white/20">
-                <Dices className="h-5.5 w-5.5" aria-hidden="true" />
-              </span>
+              <Dices className="h-8 w-8 shrink-0 text-[#E9C98D]" aria-hidden="true" />
               <div>
-                <span className="block font-[var(--font-display)] text-xl font-bold leading-tight tracking-tight text-white">
+                <span className="block font-display text-xl font-semibold leading-tight tracking-tight text-white">
                   ¿A qué jugamos?
                 </span>
-                <span className="block text-[11px] font-semibold uppercase tracking-widest text-white/70">
+                <span className="block text-xs font-medium text-white/70">
                   Ludoteca Colaborativa
                 </span>
               </div>
@@ -301,7 +278,7 @@ export function WelcomePage() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Powered by BoardGameGeek"
-              className="inline-flex items-center rounded-xl border border-white/15 bg-[#0B1E17]/75 px-3 py-1.5 backdrop-blur-md hover:border-white/30 hover:bg-[#0E261D]/90 transition"
+              className="inline-flex items-center rounded-xl border border-white/15 px-3 py-1.5 hover:border-white/35 hover:bg-white/5 transition"
             >
               <img
                 src="/images/powered-by-bgg-reversed-rgb.svg"
@@ -315,7 +292,7 @@ export function WelcomePage() {
 
           {/* Main Project Pitch */}
           <div className="my-auto max-w-2xl space-y-5 py-2 lg:py-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-ochre-100/25 bg-[#0E261D]/65 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-ochre-100 backdrop-blur-md">
+            <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#E9C98D]">
               <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
                 {invitePreview
@@ -326,7 +303,7 @@ export function WelcomePage() {
               </span>
             </div>
 
-            <h1 className="font-[var(--font-display)] text-3xl sm:text-4xl xl:text-[3.15rem] font-bold tracking-tight leading-[1.08] text-white drop-shadow-xs">
+            <h1 className="font-display text-3xl sm:text-4xl xl:text-[3.15rem] font-semibold tracking-tight leading-[1.06] text-white">
               La ludoteca compartida para decidir juntos qué sale a la mesa.
             </h1>
 
@@ -345,13 +322,12 @@ export function WelcomePage() {
               return (
                 <article
                   key={pillar.title}
-                  className="rounded-2xl border border-white/15 bg-[#0C2119]/65 p-4 backdrop-blur-md transition hover:border-white/25 hover:bg-[#0E261D]/75"
+                  className="rounded-xl border border-white/15 bg-white/[0.06] p-4"
                 >
-                  <span
-                    className={`mb-2.5 inline-flex h-8 w-8 items-center justify-center rounded-lg border ${pillar.accentClass}`}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </span>
+                  <Icon
+                    className={`mb-2.5 h-6 w-6 ${pillar.iconClass}`}
+                    aria-hidden="true"
+                  />
                   <h2 className="text-sm font-bold text-white leading-snug">
                     {pillar.title}
                   </h2>
@@ -408,7 +384,7 @@ export function WelcomePage() {
               ) : invitePreview ? (
                 <>
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-forest-700">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-forest-700">
                       <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>
                         {invitePreview.kind === "group"
@@ -428,7 +404,7 @@ export function WelcomePage() {
                       )}
                   </div>
 
-                  <p className="font-[var(--font-display)] text-lg font-bold text-ink leading-snug">
+                  <p className="font-display text-lg font-semibold text-ink leading-snug">
                     {invitePreview.kind === "group"
                       ? invitePreview.groupName
                       : invitePreview.sessionTitle}
@@ -472,7 +448,7 @@ export function WelcomePage() {
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Sesión activa</span>
                 </span>
-                <h2 className="font-[var(--font-display)] text-2xl sm:text-[1.75rem] font-bold tracking-tight text-ink">
+                <h2 className="font-display text-2xl sm:text-[1.75rem] font-semibold tracking-tight text-ink">
                   ¡Hola de nuevo, {currentUser.displayName}!
                 </h2>
                 <p className="text-sm text-ink-muted">
@@ -551,10 +527,10 @@ export function WelcomePage() {
                   className="rounded-2xl border border-border-strong bg-surface p-4 shadow-xs space-y-3"
                 >
                   <div className="space-y-0.5">
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-terracotta-600">
+                    <p className="text-xs font-extrabold text-terracotta-600">
                       Acceso rápido a la juntada
                     </p>
-                    <h2 className="font-[var(--font-display)] text-lg font-bold text-ink leading-snug">
+                    <h2 className="font-display text-lg font-semibold text-ink leading-snug">
                       Entrar como invitado para votar
                     </h2>
                     <p className="text-xs text-ink-muted leading-snug">
@@ -628,7 +604,7 @@ export function WelcomePage() {
               {hasInvite && !inviteError && (
                 <div className="relative flex items-center">
                   <span className="flex-1 border-t border-border" />
-                  <span className="px-3 text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
+                  <span className="px-3 text-xs font-semibold text-ink-subtle">
                     o ingresá con tu cuenta
                   </span>
                   <span className="flex-1 border-t border-border" />
@@ -661,11 +637,11 @@ export function WelcomePage() {
 
               <div className="space-y-1">
                 {!hasInvite && (
-                  <p className="text-xs font-bold uppercase tracking-wider text-forest-600">
+                  <p className="text-xs font-bold text-forest-600">
                     Bienvenido a la mesa
                   </p>
                 )}
-                <h2 className="font-[var(--font-display)] text-2xl sm:text-[1.7rem] font-bold tracking-tight text-ink">
+                <h2 className="font-display text-2xl sm:text-[1.7rem] font-semibold tracking-tight text-ink">
                   {authHeading}
                 </h2>
                 <p className="text-xs sm:text-sm text-ink-muted leading-snug">
@@ -685,7 +661,7 @@ export function WelcomePage() {
                 <div className="space-y-2.5 pt-1">
                   <div className="relative flex items-center">
                     <span className="flex-1 border-t border-border" />
-                    <span className="px-3 text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
+                    <span className="px-3 text-xs font-semibold text-ink-subtle">
                       o explorá primero
                     </span>
                     <span className="flex-1 border-t border-border" />
