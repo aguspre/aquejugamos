@@ -20,7 +20,6 @@ import { Link } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { mapUserSummary } from "../api/mappers";
 import { GuestLockedView } from "../components/auth/GuestLockedView";
-import { GroupSwitcher } from "../components/groups/GroupSwitcher";
 import { OwnerAvatarStack } from "../components/ui/OwnerAvatarStack";
 import { PageLoadingSkeleton } from "../components/ui/PageLoadingSkeleton";
 import { UserAvatar } from "../components/ui/UserAvatar";
@@ -34,7 +33,7 @@ type FeedScope = "group" | "personal" | "all";
 const FEED_SCOPE_STORAGE_KEY = "aquejugamos:history-feed-scope";
 
 const FEED_SCOPE_OPTIONS: { value: FeedScope; label: string }[] = [
-  { value: "group", label: "Grupo activo" },
+  { value: "group", label: "Este grupo" },
   { value: "personal", label: "Personales" },
   { value: "all", label: "Todas" },
 ];
@@ -58,7 +57,8 @@ export function HistoryPage() {
     isGroupStatsLoading,
     groupStatsError,
     activeGroup,
-    activeGroupStats,
+    groupStats,
+    groupStatsGroupId,
     groups,
     playLogs,
     sessions,
@@ -74,10 +74,43 @@ export function HistoryPage() {
     void ensurePlayLogsLoaded();
   }, [isAuthenticated, backendUser, ensurePlayLogsLoaded]);
 
+  // Grupo que se está mirando en esta pantalla. No toca el grupo activo (que
+  // es solo el default): si el activo cambia, la vista vuelve a seguirlo.
+  const [viewSelection, setViewSelection] = useState<{
+    activeGroupId: string | null;
+    groupId: string;
+  } | null>(null);
+  // Si el activo cambió, la selección se descarta (no reaparece si se vuelve
+  // al activo anterior). Ajuste de estado durante el render, patrón de React.
+  if (
+    viewSelection &&
+    viewSelection.activeGroupId !== (activeGroup?.id ?? null)
+  ) {
+    setViewSelection(null);
+  }
+  const viewedGroup =
+    (viewSelection &&
+    viewSelection.activeGroupId === (activeGroup?.id ?? null)
+      ? groups.find((g) => g.id === viewSelection.groupId)
+      : undefined) ?? activeGroup;
+  const isViewingOtherGroup =
+    !!viewedGroup && !!activeGroup && viewedGroup.id !== activeGroup.id;
+
+  const changeViewedGroup = (groupId: string) => {
+    setViewSelection({ activeGroupId: activeGroup?.id ?? null, groupId });
+  };
+
   useEffect(() => {
     if (!isAuthenticated || !backendUser) return;
-    void ensureGroupStatsLoaded(activeGroup?.id ?? null);
-  }, [isAuthenticated, backendUser, activeGroup?.id, ensureGroupStatsLoaded]);
+    void ensureGroupStatsLoaded(viewedGroup?.id ?? null);
+  }, [isAuthenticated, backendUser, viewedGroup?.id, ensureGroupStatsLoaded]);
+
+  // El contexto expone las stats del último grupo pedido: solo las usamos si
+  // corresponden al grupo que se está mirando (evita un frame con otro grupo).
+  const statsMatchView =
+    !!viewedGroup && groupStatsGroupId === viewedGroup.id;
+  const viewedGroupStats = statsMatchView ? groupStats : null;
+  const viewedGroupStatsError = statsMatchView ? groupStatsError : null;
 
   const [proposedFeedbackId, setProposedFeedbackId] = useState<string | null>(
     null,
@@ -90,8 +123,8 @@ export function HistoryPage() {
   const [storedFeedScope, setStoredFeedScope] = useState<FeedScope | null>(
     readStoredFeedScope,
   );
-  // Sin grupo activo solo tiene sentido "Todas".
-  const feedScope: FeedScope = activeGroup
+  // Sin grupos solo tiene sentido "Todas".
+  const feedScope: FeedScope = viewedGroup
     ? (storedFeedScope ?? "group")
     : "all";
 
@@ -105,30 +138,29 @@ export function HistoryPage() {
   };
 
   const visiblePlayLogs = useMemo(() => {
-    if (feedScope === "group" && activeGroup) {
-      return playLogs.filter((l) => l.groupId === activeGroup.id);
+    if (feedScope === "group" && viewedGroup) {
+      return playLogs.filter((l) => l.groupId === viewedGroup.id);
     }
     if (feedScope === "personal") {
       return playLogs.filter((l) => l.groupId === null);
     }
     return playLogs;
-  }, [playLogs, activeGroup, feedScope]);
+  }, [playLogs, viewedGroup, feedScope]);
 
   const groupNameById = useMemo(
     () => new Map(groups.map((g) => [g.id, g.name])),
     [groups],
   );
 
-  const activeVotingSession = activeGroup
+  // Solo juntadas del grupo que se está mirando: no proponer en otro grupo.
+  const activeVotingSession = viewedGroup
     ? (sessions.find(
-        (s) => s.groupId === activeGroup.id && s.status === "voting",
-      ) ??
-      sessions.find((s) => s.groupId === activeGroup.id) ??
-      sessions[0])
+        (s) => s.groupId === viewedGroup.id && s.status === "voting",
+      ) ?? sessions.find((s) => s.groupId === viewedGroup.id))
     : sessions[0];
 
-  const totalHours = activeGroupStats
-    ? Math.round((activeGroupStats.totalDurationMinutes / 60) * 10) / 10
+  const totalHours = viewedGroupStats
+    ? Math.round((viewedGroupStats.totalDurationMinutes / 60) * 10) / 10
     : Math.round(
         (visiblePlayLogs.reduce((acc, l) => acc + l.durationMinutes, 0) / 60) *
           10,
@@ -200,38 +232,65 @@ export function HistoryPage() {
             <span className="text-xs font-bold text-ink-subtle">
               Mostrando
             </span>
-            {activeGroup ? (
+            {viewedGroup && groups.length > 1 ? (
               <>
-                <span className="rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-bold text-ink lg:hidden">
-                  {activeGroup.name}
-                </span>
-                <div className="hidden lg:block">
-                  <GroupSwitcher variant="mobile-header" />
-                </div>
+                <label htmlFor="history-group" className="sr-only">
+                  Grupo a mostrar
+                </label>
+                <select
+                  id="history-group"
+                  value={viewedGroup.id}
+                  onChange={(e) => changeViewedGroup(e.target.value)}
+                  className="min-h-11 min-w-0 max-w-full truncate rounded-xl border border-border bg-surface px-2.5 text-base font-bold text-ink focus:border-forest-600 focus:outline-none focus:ring-2 focus:ring-forest-600/15 sm:min-h-9 sm:text-xs"
+                >
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                      {g.id === activeGroup?.id ? " · activo" : ""}
+                    </option>
+                  ))}
+                </select>
               </>
+            ) : viewedGroup ? (
+              <span className="rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-bold text-ink">
+                {viewedGroup.name}
+              </span>
             ) : (
               <span className="rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-bold text-ink-muted">
                 Historial personal
               </span>
             )}
-            {activeGroup && (
+            {viewedGroup && (
               <OwnerAvatarStack
-                owners={activeGroup.members.filter((m) => !m.archived).map((m) => m.user)}
+                owners={viewedGroup.members.filter((m) => !m.archived).map((m) => m.user)}
                 maxVisible={5}
                 size="sm"
                 showNames={false}
               />
             )}
           </div>
+          {isViewingOtherGroup && activeGroup && (
+            <p className="text-xs text-ink-muted">
+              Tu grupo activo sigue siendo{" "}
+              <strong className="font-bold text-ink">{activeGroup.name}</strong>.{" "}
+              <button
+                type="button"
+                onClick={() => setViewSelection(null)}
+                className="inline-flex min-h-11 items-center font-bold text-forest-600 hover:underline focus-visible:underline sm:min-h-0"
+              >
+                Volver a verlo
+              </button>
+            </p>
+          )}
           <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-ink">
             Historial & Estadísticas
           </h1>
           <p className="text-sm sm:text-base text-ink-muted">
-            {activeGroup ? (
+            {viewedGroup ? (
               <>
                 Partidas, victorias y juegos sin estrenar de{" "}
                 <strong className="font-bold text-ink">
-                  {activeGroup.name}
+                  {viewedGroup.name}
                 </strong>
                 .
               </>
@@ -243,7 +302,11 @@ export function HistoryPage() {
 
         <button
           type="button"
-          onClick={() => openLogPlayModal()}
+          onClick={() =>
+            openLogPlayModal(
+              viewedGroup ? { defaultGroupId: viewedGroup.id } : undefined,
+            )
+          }
           className="self-start sm:self-auto inline-flex min-h-11 items-center gap-2 rounded-xl bg-terracotta-500 px-4.5 text-sm font-bold text-white shadow-xs hover:bg-terracotta-600 transition"
         >
           <Plus className="h-4.5 w-4.5" aria-hidden="true" />
@@ -265,8 +328,8 @@ export function HistoryPage() {
             </div>
           )}
 
-          {/* Mini-Dashboard (when active group exists) */}
-          {!activeGroup ? (
+          {/* Mini-Dashboard (del grupo que se está mirando) */}
+          {!viewedGroup ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-5">
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-forest-50 text-forest-700">
@@ -289,19 +352,19 @@ export function HistoryPage() {
                 Ir a Mis Grupos
               </Link>
             </div>
-          ) : groupStatsError && !activeGroupStats ? (
+          ) : viewedGroupStatsError && !viewedGroupStats ? (
             <div
               role="alert"
               className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-terracotta-200 bg-terracotta-50 px-4 py-3.5 text-xs font-semibold text-terracotta-700"
             >
               <span className="inline-flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {groupStatsError}
+                {viewedGroupStatsError}
               </span>
               <button
                 type="button"
                 onClick={() =>
-                  void ensureGroupStatsLoaded(activeGroup.id, true)
+                  void ensureGroupStatsLoaded(viewedGroup.id, true)
                 }
                 className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-terracotta-500 px-3 text-xs font-bold text-white hover:bg-terracotta-600 transition"
               >
@@ -309,7 +372,7 @@ export function HistoryPage() {
                 Reintentar
               </button>
             </div>
-          ) : isGroupStatsLoading || !activeGroupStats ? (
+          ) : (statsMatchView && isGroupStatsLoading) || !viewedGroupStats ? (
             <div className="grid gap-4 lg:grid-cols-3" aria-busy="true">
               {[0, 1, 2].map((idx) => (
                 <div
@@ -335,21 +398,21 @@ export function HistoryPage() {
                     Más jugados
                   </h2>
                   <span className="rounded-full bg-canvas-subtle px-2.5 py-0.5 text-[11px] font-bold text-ink-muted num-tabular">
-                    {activeGroupStats.totalPlays} partidas · {totalHours} h
+                    {viewedGroupStats.totalPlays} partidas · {totalHours} h
                   </span>
                 </div>
 
-                {activeGroupStats.mostPlayedGames.length === 0 ? (
+                {viewedGroupStats.mostPlayedGames.length === 0 ? (
                   <p className="text-xs text-ink-subtle py-4">
                     Registrá la primera partida del grupo para ver el ranking.
                   </p>
                 ) : (
                   <ul className="space-y-2.5">
-                    {activeGroupStats.mostPlayedGames
+                    {viewedGroupStats.mostPlayedGames
                       .slice(0, 4)
                       .map((entry) => {
                         const maxCount =
-                          activeGroupStats.mostPlayedGames[0]?.playCount ?? 1;
+                          viewedGroupStats.mostPlayedGames[0]?.playCount ?? 1;
                         const pct = Math.round(
                           (entry.playCount / maxCount) * 100,
                         );
@@ -388,12 +451,12 @@ export function HistoryPage() {
                     Tabla de victorias
                   </h2>
                   <span className="text-[11px] font-medium text-ink-subtle">
-                    {activeGroup.members.filter((m) => !m.archived).length} miembros
+                    {viewedGroup.members.filter((m) => !m.archived).length} miembros
                   </span>
                 </div>
 
                 <ul className="space-y-2">
-                  {activeGroupStats.winLeaderboard.map((row, idx) => {
+                  {viewedGroupStats.winLeaderboard.map((row, idx) => {
                     const mappedUser = mapUserSummary(row.user);
                     return (
                       <li
@@ -442,20 +505,20 @@ export function HistoryPage() {
                     Pila de la vergüenza
                   </h2>
                   <span className="rounded-full bg-terracotta-50 px-2.5 py-0.5 text-[11px] font-bold text-terracotta-700 num-tabular">
-                    {activeGroupStats.shelfOfShameTotalCount ??
-                      activeGroupStats.shelfOfShame.length}{" "}
+                    {viewedGroupStats.shelfOfShameTotalCount ??
+                      viewedGroupStats.shelfOfShame.length}{" "}
                     sin estrenar
                   </span>
                 </div>
 
-                {activeGroupStats.shelfOfShame.length === 0 ? (
+                {viewedGroupStats.shelfOfShame.length === 0 ? (
                   <p className="text-xs text-ink-subtle py-4">
                     ¡No hay juegos pendientes sin estrenar en este grupo (o
                     falta sincronizar ludotecas)!
                   </p>
                 ) : (
                   <ul className="space-y-2 overflow-y-auto max-h-56 pr-1">
-                    {activeGroupStats.shelfOfShame.slice(0, 8).map((entry) => {
+                    {viewedGroupStats.shelfOfShame.slice(0, 8).map((entry) => {
                       const owners = entry.owners.map(mapUserSummary);
                       const alreadyProposed =
                         activeVotingSession?.proposals.some(
@@ -563,7 +626,7 @@ export function HistoryPage() {
               <h2 className="text-xs font-bold text-ink-subtle">
                 Feed de partidas jugadas ({visiblePlayLogs.length})
               </h2>
-              {activeGroup && (
+              {viewedGroup && (
                 <div
                   role="group"
                   aria-label="Filtrar partidas"

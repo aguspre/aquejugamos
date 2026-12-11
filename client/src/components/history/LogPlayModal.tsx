@@ -123,8 +123,16 @@ export function LogPlayModal() {
     createManagedMember,
   } = useAppState();
 
-  const { open, gameId, sessionId, sessionTitle, groupId, playerIds, editLog } =
-    logPlayModalPrefill;
+  const {
+    open,
+    gameId,
+    sessionId,
+    sessionTitle,
+    groupId,
+    defaultGroupId: prefillDefaultGroupId,
+    playerIds,
+    editLog,
+  } = logPlayModalPrefill;
   const isEditing = Boolean(editLog);
 
   // El grupo queda fijo al editar o cuando el modal se abre desde una juntada (prefill de groupId).
@@ -138,7 +146,12 @@ export function LogPlayModal() {
     if (!open) setGroupOverride(undefined);
   }, [open]);
 
-  const defaultGroupId = activeGroup?.id ?? null;
+  // Preselección: el grupo pedido por quien abre el modal (p. ej. el grupo que
+  // se está viendo en Historial) si sigue siendo uno de mis grupos; si no, el activo.
+  const preferredGroupId = groups.some((g) => g.id === prefillDefaultGroupId)
+    ? prefillDefaultGroupId
+    : undefined;
+  const defaultGroupId = preferredGroupId ?? activeGroup?.id ?? null;
   const overrideIsValid =
     groupOverride === null ||
     (groupOverride !== undefined && groups.some((g) => g.id === groupOverride));
