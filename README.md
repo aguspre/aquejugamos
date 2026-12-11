@@ -182,7 +182,7 @@ Vite redirige todas las llamadas a `/api` hacia `http://localhost:3001`, así qu
 ## Notas
 
 - `client/api/og-preview.js` es una función de Vercel que genera las previews de links para WhatsApp/Telegram. Solo corre en Vercel; en local no hace falta.
-- `client/api/og-image.js` genera la miniatura de los links públicos de wishlist y catálogo de venta (collage cuadrado de hasta 4 portadas de BGG con satori + sharp). Si falla, redirige a `/og-image-square.jpg`.
+- `client/api/og-image.js` genera la miniatura de los links públicos de wishlist y catálogo de venta (collage 1200x630 de hasta 8 portadas de BGG con satori + sharp, con una grilla 2x2 al centro para el recorte cuadrado de WhatsApp). Si falla, redirige a `/og-image.jpg`.
 - `neon.ts` y las dependencias `@neon/*` de la raíz son la configuración del proyecto en Neon (Postgres en la nube) usado en producción. No son necesarias para desarrollo local con Docker.
 
 ## Licencia

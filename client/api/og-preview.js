@@ -5,9 +5,6 @@ import {
   setShareHeaders,
 } from './_share.js';
 
-// Tamaño del collage cuadrado que genera og-image.js.
-const OG_IMAGE_SIZE = 800;
-
 const SITE_NAME = '¿A qué jugamos?';
 const DEFAULT_TITLE = '¿A qué jugamos? — Ludoteca Colaborativa';
 const DEFAULT_DESCRIPTION =
@@ -345,14 +342,11 @@ export default async function handler(req, res) {
     const share = await fetchShareData(apiBase, params.kind, params.shareToken);
     preview = share && { kind: share.kind, ownerName: share.ownerName, itemsCount: share.itemsCount };
     if (share?.covers.length) {
-      // Collage cuadrado: WhatsApp y Facebook muestran el preview compacto,
-      // que recorta un cuadrado. "v" cambia la URL para no reusar la versión
-      // apaisada que los crawlers ya tengan cacheada.
+      // Collage 1200x630 pensado para el preview grande y para el recorte
+      // cuadrado del compacto (ver og-image.js). "v" cambia la URL para no
+      // reusar versiones anteriores que los crawlers tengan cacheadas.
       image = {
-        imageUrl: `${origin}/api/og-image?kind=${params.kind}&shareToken=${encodeURIComponent(params.shareToken)}&v=2`,
-        imageWidth: OG_IMAGE_SIZE,
-        imageHeight: OG_IMAGE_SIZE,
-        twitterCard: 'summary',
+        imageUrl: `${origin}/api/og-image?kind=${params.kind}&shareToken=${encodeURIComponent(params.shareToken)}&v=3`,
       };
     }
   } else {

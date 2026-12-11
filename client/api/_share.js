@@ -5,7 +5,7 @@
 const FETCH_TIMEOUT_MS = 4500;
 // Mismo formato que valida el backend en /api/public/:kind/:token.
 const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{16,32}$/;
-export const MAX_COVERS = 4;
+export const MAX_COVERS = 8;
 
 export function isShareKind(kind) {
   return kind === 'sale' || kind === 'wishlist';

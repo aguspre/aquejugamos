@@ -1,8 +1,10 @@
-// Miniatura dinámica (JPEG cuadrado de 800x800) para los links públicos de
-// wishlist y catálogo de venta: collage con hasta 4 portadas. Es cuadrada y sin
-// texto porque WhatsApp y Facebook suelen mostrar el preview compacto, que
-// recorta un cuadrado; el nombre y la cantidad ya van en el título y la bajada.
-// Si algo falla, redirige a la imagen genérica.
+// Miniatura dinámica (JPEG 1200x630) para los links públicos de wishlist y
+// catálogo de venta: collage de hasta 8 portadas sin texto (el nombre y la
+// cantidad ya van en el título y la bajada). Sirve para los dos formatos de
+// preview: el grande (publicaciones de Facebook) muestra todo, y el compacto
+// (WhatsApp, comentarios de Facebook) recorta un cuadrado al centro, donde
+// queda una grilla de 2x2. Si algo falla, redirige a la imagen genérica.
+// Ver gridCells() más abajo.
 import { readFile } from 'node:fs/promises';
 import satori from 'satori';
 import sharp from 'sharp';
@@ -14,8 +16,9 @@ import {
   resolveApiBase,
 } from './_share.js';
 
-// Debe coincidir con OG_IMAGE_SIZE de og-preview.js (los meta tags declaran 800x800).
-const SIZE = 800;
+// Las medidas por defecto que declara og-preview.js (1200x630).
+const WIDTH = 1200;
+const HEIGHT = 630;
 // Presupuesto total para bajar todas las portadas en paralelo.
 const COVERS_TIMEOUT_MS = 4000;
 const MAX_COVER_BYTES = 3 * 1024 * 1024;
@@ -111,31 +114,48 @@ function el(style, children) {
   return { type: 'div', props: { style: { display: 'flex', ...style }, children } };
 }
 
-const GRID_PADDING = 28;
-const GRID_GAP = 14;
+const MARGIN = 24;
+const GAP = 14;
+const TILE_HEIGHT = (HEIGHT - 2 * MARGIN - GAP) / 2; // 284
+const CENTER_TILE = 290;
+const SIDE_TILE = (WIDTH - 2 * MARGIN - 2 * CENTER_TILE - 3 * GAP) / 2; // 265
 
 /**
- * Grilla que llena el cuadrado según cuántas portadas cargaron.
- * Las celdas que sobran se completan con la marca de la app.
+ * Grilla de 4 columnas x 2 filas. Las dos columnas del centro forman un
+ * cuadrado de ~630px: es lo que queda visible cuando WhatsApp o Facebook
+ * muestran el preview compacto. Las de los costados solo se ven en el
+ * preview grande (publicaciones de Facebook, Telegram, Discord, etc.).
+ * Las celdas del centro se llenan primero.
  */
-export function coverLayout(count) {
-  // Celdas cuadradas: las cajas de BGG suelen ser cuadradas y así no se recortan.
-  const [columns, rows] = count <= 1 ? [1, 1] : [2, 2];
-  const inner = SIZE - 2 * GRID_PADDING;
-  return {
-    columns,
-    rows,
-    tileWidth: Math.floor((inner - (columns - 1) * GRID_GAP) / columns),
-    tileHeight: Math.floor((inner - (rows - 1) * GRID_GAP) / rows),
-  };
+export function gridCells() {
+  const x = [
+    MARGIN,
+    MARGIN + SIDE_TILE + GAP,
+    MARGIN + SIDE_TILE + CENTER_TILE + 2 * GAP,
+    MARGIN + SIDE_TILE + 2 * CENTER_TILE + 3 * GAP,
+  ];
+  const y = [MARGIN, MARGIN + TILE_HEIGHT + GAP];
+  const cell = (col, row) => ({
+    left: x[col],
+    top: y[row],
+    width: col === 0 || col === 3 ? SIDE_TILE : CENTER_TILE,
+    height: TILE_HEIGHT,
+    center: col === 1 || col === 2,
+  });
+  return [
+    cell(1, 0), cell(2, 0), cell(1, 1), cell(2, 1), // centro
+    cell(0, 0), cell(3, 0), cell(0, 1), cell(3, 1), // costados
+  ];
 }
 
-function tile(layout, children, style = {}) {
+function tile(cell, children, style = {}) {
   return el(
     {
-      position: 'relative',
-      width: layout.tileWidth,
-      height: layout.tileHeight,
+      position: 'absolute',
+      left: cell.left,
+      top: cell.top,
+      width: cell.width,
+      height: cell.height,
       borderRadius: 20,
       overflow: 'hidden',
       backgroundColor: COLORS.bgDeep,
@@ -147,84 +167,85 @@ function tile(layout, children, style = {}) {
   );
 }
 
-export function buildImageTree({ itemsCount, covers, layout }) {
+function brandTile(cell) {
+  return tile(
+    cell,
+    el(
+      {
+        flexDirection: 'column',
+        alignItems: 'center',
+        color: COLORS.accent,
+        fontSize: 40,
+        fontWeight: 800,
+        lineHeight: 1.1,
+      },
+      [el({}, '¿A qué'), el({}, 'jugamos?')],
+    ),
+  );
+}
+
+export function buildImageTree({ itemsCount, covers }) {
+  const cells = gridCells();
   const count = typeof itemsCount === 'number' ? itemsCount : covers.length;
   const hidden = Math.max(0, count - covers.length);
 
-  const cells = covers.map((src, index) => {
+  const children = covers.map((src, index) => {
+    const cell = cells[index];
     const image = {
       type: 'img',
       props: {
         src,
-        width: layout.tileWidth,
-        height: layout.tileHeight,
-        style: { width: layout.tileWidth, height: layout.tileHeight, objectFit: 'cover' },
+        width: cell.width,
+        height: cell.height,
+        style: { width: cell.width, height: cell.height, objectFit: 'cover' },
       },
     };
-    const showMore = index === covers.length - 1 && hidden > 0;
-    const overlay = showMore
-      ? el(
-          {
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: layout.tileWidth,
-            height: layout.tileHeight,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: 'rgba(22, 58, 44, 0.75)',
-            color: COLORS.cream,
-            fontSize: 88,
-            fontWeight: 800,
-          },
-          `+${hidden}`,
-        )
-      : null;
-    return tile(layout, overlay ? [image, overlay] : [image]);
+    const overlay =
+      index === covers.length - 1 && hidden > 0
+        ? el(
+            {
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: cell.width,
+              height: cell.height,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'rgba(22, 58, 44, 0.75)',
+              color: COLORS.cream,
+              fontSize: 80,
+              fontWeight: 800,
+            },
+            `+${hidden}`,
+          )
+        : null;
+    return tile(cell, overlay ? [image, overlay] : [image]);
   });
 
   // Celdas vacías: la primera lleva la marca, el resto queda liso.
-  const empty = layout.columns * layout.rows - cells.length;
-  for (let i = 0; i < empty; i += 1) {
-    cells.push(
-      i === 0
-        ? tile(
-            layout,
-            el(
-              {
-                flexDirection: 'column',
-                alignItems: 'center',
-                color: COLORS.accent,
-                fontSize: 40,
-                fontWeight: 800,
-                lineHeight: 1.1,
-              },
-              [el({}, '¿A qué'), el({}, 'jugamos?')],
-            ),
-          )
-        : tile(layout, [], { backgroundColor: 'rgba(22, 58, 44, 0.6)' }),
+  for (let i = covers.length; i < cells.length; i += 1) {
+    children.push(
+      i === covers.length
+        ? brandTile(cells[i])
+        : tile(cells[i], [], { backgroundColor: 'rgba(22, 58, 44, 0.6)' }),
     );
   }
 
   return el(
     {
-      width: SIZE,
-      height: SIZE,
-      padding: GRID_PADDING,
+      position: 'relative',
+      width: WIDTH,
+      height: HEIGHT,
       backgroundColor: COLORS.bg,
-      flexWrap: 'wrap',
-      gap: GRID_GAP,
-      alignContent: 'flex-start',
       fontFamily: 'Jakarta',
     },
-    cells,
+    children,
   );
 }
 
 function redirectToFallback(res) {
   res.statusCode = 302;
-  // Cuadrada, para que coincida con las medidas que declara og-preview.
-  res.setHeader('Location', '/og-image-square.jpg');
+  res.setHeader('Location', '/og-image.jpg');
   res.setHeader('Cache-Control', 'public, max-age=60');
   res.end();
 }
@@ -245,11 +266,10 @@ export default async function handler(req, res) {
     );
     const covers = loaded.filter(Boolean);
     if (covers.length === 0) return redirectToFallback(res);
-    const layout = coverLayout(covers.length);
 
     const svg = await satori(
-      buildImageTree({ ...share, covers, layout }),
-      { width: SIZE, height: SIZE, fonts: await loadFonts() },
+      buildImageTree({ ...share, covers }),
+      { width: WIDTH, height: HEIGHT, fonts: await loadFonts() },
     );
     const jpeg = await sharp(Buffer.from(svg)).jpeg({ quality: JPEG_QUALITY, mozjpeg: true }).toBuffer();
 
