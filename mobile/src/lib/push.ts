@@ -59,6 +59,8 @@ export async function registerForPush(): Promise<PushRegistrationResult> {
   const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId: EAS_PROJECT_ID });
   await api.push.registerDevice({ token, platform: Platform.OS === 'ios' ? 'ios' : 'android' });
   await AsyncStorage.setItem(STORED_TOKEN_KEY, token);
+  // En desarrollo, para mandar avisos de prueba desde expo.dev/notifications.
+  if (__DEV__) console.log('[push] Token de Expo:', token);
   return { status: 'registered', token };
 }
 

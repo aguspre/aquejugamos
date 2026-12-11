@@ -8,12 +8,14 @@ Un proyecto para organizar juntadas y ludotecas grupales: unir colecciones de ju
 | --- | --- | --- |
 | Frontend | React 19 + Vite 6 + Tailwind CSS 4 | `client/` |
 | Backend | Node.js + Fastify 5 + Prisma 6 | `server/` |
+| App mobile | Expo SDK 58 + Expo Router (ver [`mobile/README.md`](mobile/README.md)) | `mobile/` |
+| Tipos y cliente HTTP compartidos | TypeScript | `packages/shared/` |
 | Base de datos | PostgreSQL 16 (Docker local o Neon) | `docker-compose.yml` |
 | Autenticación | Firebase Auth (Google y email/contraseña) + Firebase Admin en el backend | — |
 | Datos de juegos | API XML de BoardGameGeek (BGG) | — |
 | Deploy | Vercel (frontend + función `client/api/og-preview.js`) | — |
 
-El repo es un **monorepo con npm workspaces**: un solo `npm install` en la raíz instala las dependencias de `client` y `server`.
+El repo es un **monorepo con npm workspaces**: un solo `npm install` en la raíz instala las dependencias de `client`, `server`, `mobile` y `packages/shared`.
 
 ---
 
