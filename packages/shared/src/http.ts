@@ -6,6 +6,7 @@ import type {
   ApiPoolGame,
   ApiSessionDetail,
   ApiSessionListItem,
+  AuthUserResponse,
   BggSearchResult,
   BootstrapResponse,
 } from './api-types';
@@ -22,6 +23,13 @@ export interface CreateSessionInput {
   votingMode: VotingMode;
   maxVotesPerUser: number;
   maxProposalsPerUser?: number | null;
+}
+
+/** Cambios del perfil propio (PATCH /api/auth/me). `phone: null` lo borra. */
+export interface UpdateProfileInput {
+  displayName?: string;
+  phone?: string | null;
+  showPhoneOnSale?: boolean;
 }
 
 export interface CreatePlayLogInput {
@@ -132,6 +140,8 @@ export function createApiClient(options: ApiClientOptions) {
     auth: {
       bootstrap: () =>
         request<BootstrapResponse>('/api/auth/bootstrap', { method: 'POST', body: {} }),
+      updateProfile: (input: UpdateProfileInput) =>
+        request<{ user: AuthUserResponse }>('/api/auth/me', { method: 'PATCH', body: input }),
     },
     sessions: {
       list: (query?: { groupId?: string; status?: SessionStatus }) =>
