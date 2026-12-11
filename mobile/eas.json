@@ -7,10 +7,12 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
+      "env": { "ANDROID_ARCHS": "arm64-v8a" },
       "android": { "buildType": "apk" }
     },
     "preview": {
       "distribution": "internal",
+      "env": { "ANDROID_ARCHS": "arm64-v8a" },
       "android": { "buildType": "apk" }
     },
     "production": {
