@@ -364,6 +364,10 @@ export interface GuestScope {
 export interface AuthUserResponse extends ApiUserSummary {
   email: string;
   firebaseUid?: string | null;
+  /** Teléfono E.164 (+5491112345678). Solo viene en el perfil propio. */
+  phone?: string | null;
+  /** Opt-in: mostrar el teléfono en el catálogo público de venta. */
+  showPhoneOnSale?: boolean;
   lastBggSyncAt: string | null;
   createdAt: string;
   isAdmin?: boolean;

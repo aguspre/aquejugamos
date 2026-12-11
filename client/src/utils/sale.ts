@@ -118,3 +118,79 @@ export function saleGameTitle(
   const otherLanguage = isGameLanguage(language) && language !== 'es' && language !== 'independent';
   return otherLanguage && !sameName(spanish, name) ? `${spanish} (${name})` : spanish;
 }
+
+const APP_NAME = '¿A qué jugamos?';
+
+/** Un juego del carrito, ya resuelto contra el catálogo. */
+export interface SaleCartLine {
+  title: string;
+  price: number | null;
+  currency: string;
+  condition: SaleCondition | null;
+}
+
+/**
+ * Total del carrito: suma por moneda (puede haber ARS y USD mezclados) y
+ * cuántos juegos no tienen precio publicado. Ej.: "$ 45.000 + US$ 120".
+ */
+export function saleCartTotal(lines: SaleCartLine[]): { label: string | null; unpriced: number } {
+  const byCurrency = new Map<string, number>();
+  let unpriced = 0;
+  for (const line of lines) {
+    if (line.price === null || !Number.isFinite(line.price)) {
+      unpriced += 1;
+      continue;
+    }
+    byCurrency.set(line.currency, (byCurrency.get(line.currency) ?? 0) + line.price);
+  }
+  const parts = [...byCurrency.entries()]
+    .map(([currency, amount]) => formatPrice(Math.round(amount * 100) / 100, currency))
+    .filter((part): part is string => Boolean(part));
+  return { label: parts.length ? parts.join(' + ') : null, unpriced };
+}
+
+/** Mensaje para pedirle al dueño los juegos del carrito. */
+export function buildSaleCartMessage({
+  ownerName,
+  lines,
+  catalogUrl,
+}: {
+  ownerName: string;
+  lines: SaleCartLine[];
+  catalogUrl: string;
+}): string {
+  const items = lines.map((line) => {
+    const price = formatPrice(line.price, line.currency) ?? 'precio a consultar';
+    const condition = saleConditionLabel(line.condition);
+    return `• ${line.title} — ${price}${condition ? ` (${condition})` : ''}`;
+  });
+  const { label, unpriced } = saleCartTotal(lines);
+  const total = label
+    ? `Total: ${label}${unpriced ? ` (+${unpriced} a consultar)` : ''}`
+    : null;
+
+  return [
+    `¡Hola, ${ownerName}! Vi tu catálogo de venta en ${APP_NAME} y me interesa${lines.length === 1 ? '' : 'n'}:`,
+    ...items,
+    ...(total && lines.length > 1 ? [total] : []),
+    '',
+    catalogUrl,
+  ].join('\n');
+}
+
+/** Saludo genérico para escribirle al dueño sin armar un carrito. */
+export function buildSaleGreetingMessage({
+  ownerName,
+  catalogUrl,
+}: {
+  ownerName: string;
+  catalogUrl: string;
+}): string {
+  return `¡Hola, ${ownerName}! Vi tu catálogo de venta en ${APP_NAME} y quería consultarte por tus juegos.\n\n${catalogUrl}`;
+}
+
+/** Link de WhatsApp con el mensaje precargado (null si el número no es válido). */
+export function buildWhatsAppUrl(phoneDigits: string, text: string): string | null {
+  if (!/^[1-9]\d{7,14}$/.test(phoneDigits)) return null;
+  return `https://wa.me/${phoneDigits}?text=${encodeURIComponent(text)}`;
+}

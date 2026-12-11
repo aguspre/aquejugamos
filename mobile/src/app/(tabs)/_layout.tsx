@@ -18,7 +18,22 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: c.background },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Juntadas' }} />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Juntadas',
+          headerRight: () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Nueva juntada"
+              onPress={() => router.push('/nueva-juntada')}
+              style={{ paddingHorizontal: 16, paddingVertical: 8 }}
+            >
+              <Text style={{ color: c.brand, fontWeight: '700', fontSize: 15 }}>+ Nueva</Text>
+            </Pressable>
+          ),
+        }}
+      />
       <Tabs.Screen name="ludoteca" options={{ title: 'Ludoteca' }} />
       <Tabs.Screen
         name="historial"

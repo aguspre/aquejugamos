@@ -141,6 +141,8 @@ npx eas-cli@latest build --profile production --platform android
 npx eas-cli@latest submit --platform android   # sube el último AAB a Google Play
 ```
 
+**Tamaño y arquitecturas.** Los perfiles `development` y `preview` compilan solo `arm64-v8a` (variable `ANDROID_ARCHS` en `eas.json`), que cubre cualquier celular Android de los últimos años: el APK pesa una fracción y Gradle tarda bastante menos. Para un emulador x86 o un celular muy viejo, cambiá ese valor (por ejemplo `arm64-v8a,armeabi-v7a`) o borralo para compilar todas. `production` compila todas, y Google Play entrega a cada celular solo la suya. Los builds de release (`preview` y `production`) además pasan por R8 y recorte de recursos (`expo-build-properties` en `app.config.ts`). El APK de `development` siempre va a pesar más que el final porque trae las herramientas de desarrollo.
+
 La primera vez, EAS ofrece generar y guardar el keystore de firma: aceptá y **no lo pierdas**, porque Play Store exige la misma firma en cada versión. Los números de versión de Android los incrementa EAS solo (`autoIncrement`).
 
 ### Compilar en tu máquina (sin EAS)

@@ -1,5 +1,5 @@
 import type { AuthUserResponse } from '@aquejugamos/shared/api-types';
-import { ApiError } from '@aquejugamos/shared/http';
+import { ApiError, type UpdateProfileInput } from '@aquejugamos/shared/http';
 import { FirebaseError } from 'firebase/app';
 import {
   onAuthStateChanged,
@@ -24,6 +24,8 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Guarda cambios del perfil en el backend y actualiza `profile` con la respuesta. */
+  updateProfile: (input: UpdateProfileInput) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -89,9 +91,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await firebaseSignOut(firebaseAuth);
   }, []);
 
+  const updateProfile = useCallback(async (input: UpdateProfileInput) => {
+    const { user } = await api.auth.updateProfile(input);
+    setProfile(user);
+  }, []);
+
   const value = useMemo(
-    () => ({ firebaseUser, profile, initializing, signIn, resetPassword, signOut }),
-    [firebaseUser, profile, initializing, signIn, resetPassword, signOut],
+    () => ({ firebaseUser, profile, initializing, signIn, resetPassword, signOut, updateProfile }),
+    [firebaseUser, profile, initializing, signIn, resetPassword, signOut, updateProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

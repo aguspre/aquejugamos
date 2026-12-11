@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { Card } from '@/components/card';
+import { ProfileForm } from '@/components/profile-form';
 import { useAuth } from '@/context/auth';
 import { registerForPush } from '@/lib/push';
 import { usePalette } from '@/lib/theme';
@@ -43,12 +44,19 @@ export default function AccountScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <Card>
         <Text style={[styles.name, { color: c.text }]}>
           {profile?.displayName ?? firebaseUser?.displayName ?? 'Tu cuenta'}
         </Text>
         <Text style={{ color: c.muted }}>{firebaseUser?.email}</Text>
+        {profile ? (
+          <ProfileForm key={profile.id} user={profile} />
+        ) : (
+          <Text style={{ color: c.muted, marginTop: 8 }}>
+            No se pudo cargar tu perfil. Si no tenés conexión, vas a poder editarlo cuando vuelva.
+          </Text>
+        )}
       </Card>
 
       <Card>

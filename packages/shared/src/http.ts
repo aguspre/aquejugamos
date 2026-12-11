@@ -3,15 +3,34 @@ import type {
   ApiGroupGame,
   ApiLibraryItem,
   ApiPlayLog,
+  ApiPoolGame,
   ApiSessionDetail,
   ApiSessionListItem,
+  AuthUserResponse,
   BggSearchResult,
   BootstrapResponse,
 } from './api-types';
-import type { SessionStatus, UserGameStatus } from './domain';
+import type { ProposalStatus, RsvpStatus, SessionStatus, UserGameStatus, VotingMode } from './domain';
 
 /** Estados que se pueden asignar en la ludoteca (la wishlist es una sección aparte). */
 export type LibraryStatus = Exclude<UserGameStatus, 'wishlist'>;
+
+export interface CreateSessionInput {
+  groupId?: string | null;
+  title: string;
+  scheduledAt: string;
+  location?: string | null;
+  votingMode: VotingMode;
+  maxVotesPerUser: number;
+  maxProposalsPerUser?: number | null;
+}
+
+/** Cambios del perfil propio (PATCH /api/auth/me). `phone: null` lo borra. */
+export interface UpdateProfileInput {
+  displayName?: string;
+  phone?: string | null;
+  showPhoneOnSale?: boolean;
+}
 
 export interface CreatePlayLogInput {
   groupId?: string | null;
@@ -121,12 +140,61 @@ export function createApiClient(options: ApiClientOptions) {
     auth: {
       bootstrap: () =>
         request<BootstrapResponse>('/api/auth/bootstrap', { method: 'POST', body: {} }),
+      updateProfile: (input: UpdateProfileInput) =>
+        request<{ user: AuthUserResponse }>('/api/auth/me', { method: 'PATCH', body: input }),
     },
     sessions: {
       list: (query?: { groupId?: string; status?: SessionStatus }) =>
         request<{ sessions: ApiSessionListItem[] }>('/api/sessions', { query }),
       getDetail: (sessionId: string) =>
         request<{ session: ApiSessionDetail }>(`/api/sessions/${encodeURIComponent(sessionId)}`),
+      create: (payload: CreateSessionInput) =>
+        request<{ session: ApiSessionDetail }>('/api/sessions', { method: 'POST', body: payload }),
+      updateRsvp: (sessionId: string, rsvp: RsvpStatus) =>
+        request<unknown>(`/api/sessions/${encodeURIComponent(sessionId)}/rsvp`, {
+          method: 'PATCH',
+          body: { rsvp },
+        }),
+      updateStatus: (sessionId: string, status: SessionStatus) =>
+        request<{ sessionPatch: { id: string; status: SessionStatus } }>(
+          `/api/sessions/${encodeURIComponent(sessionId)}/status`,
+          { method: 'PATCH', body: { status } },
+        ),
+      getPool: (sessionId: string, query: { onlyCompatible?: boolean; q?: string } = {}) =>
+        request<{ total: number; items: ApiPoolGame[] }>(
+          `/api/sessions/${encodeURIComponent(sessionId)}/pool`,
+          {
+            query: {
+              onlyCompatible: query.onlyCompatible !== undefined ? String(query.onlyCompatible) : undefined,
+              q: query.q,
+            },
+          },
+        ),
+      propose: (sessionId: string, gameId: string, note?: string | null) =>
+        request<unknown>(`/api/sessions/${encodeURIComponent(sessionId)}/proposals`, {
+          method: 'POST',
+          body: { gameId, note: note?.trim() || null },
+        }),
+      updateProposalStatus: (sessionId: string, proposalId: string, status: ProposalStatus) =>
+        request<unknown>(
+          `/api/sessions/${encodeURIComponent(sessionId)}/proposals/${encodeURIComponent(proposalId)}/status`,
+          { method: 'PATCH', body: { status } },
+        ),
+      removeProposal: (sessionId: string, proposalId: string) =>
+        request<unknown>(
+          `/api/sessions/${encodeURIComponent(sessionId)}/proposals/${encodeURIComponent(proposalId)}`,
+          { method: 'DELETE' },
+        ),
+      castVote: (sessionId: string, proposalId: string, rank = 1) =>
+        request<unknown>(
+          `/api/sessions/${encodeURIComponent(sessionId)}/proposals/${encodeURIComponent(proposalId)}/vote`,
+          { method: 'POST', body: { rank } },
+        ),
+      removeVote: (sessionId: string, proposalId: string) =>
+        request<unknown>(
+          `/api/sessions/${encodeURIComponent(sessionId)}/proposals/${encodeURIComponent(proposalId)}/vote`,
+          { method: 'DELETE' },
+        ),
     },
     playLogs: {
       list: (query?: { groupId?: string; limit?: number }) =>
