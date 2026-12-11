@@ -60,18 +60,27 @@ enum RecurrenceFrequency {
 // ============================================================================
 
 model User {
-  id            String    @id @default(uuid()) @db.Uuid
-  email         String    @unique
-  passwordHash  String?   @map("password_hash")
-  googleId      String?   @unique @map("google_id")
-  firebaseUid   String?   @unique @map("firebase_uid")
-  displayName   String    @map("display_name")
-  avatarUrl     String?   @map("avatar_url")
-  bggUsername   String?   @map("bgg_username")
-  lastBggSyncAt DateTime? @map("last_bgg_sync_at")
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+  id             String    @id @default(uuid()) @db.Uuid
+  email          String    @unique
+  passwordHash   String?   @map("password_hash")
+  googleId       String?   @unique @map("google_id")
+  firebaseUid    String?   @unique @map("firebase_uid")
+  displayName    String    @map("display_name")
+  avatarUrl      String?   @map("avatar_url")
+  bggUsername    String?   @map("bgg_username")
+  lastBggSyncAt  DateTime? @map("last_bgg_sync_at")
+  /// Perfil sin cuenta (sin login) administrado dentro de un único grupo.
+  isManaged      Boolean   @default(false) @map("is_managed")
+  managedGroupId String?   @map("managed_group_id") @db.Uuid
+  managedById    String?   @map("managed_by") @db.Uuid
+  /// Solo perfiles administrados: oculto en listas, conservado en historial.
+  archivedAt     DateTime? @map("archived_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
 
+  managedGroup          Group?               @relation("ManagedGroup", fields: [managedGroupId], references: [id], onDelete: Cascade)
+  managedBy             User?                @relation("ManagedBy", fields: [managedById], references: [id], onDelete: SetNull)
+  managedProfiles       User[]               @relation("ManagedBy")
   userGames             UserGame[]
   createdGroups         Group[]              @relation("GroupCreator")
   groupMemberships      GroupMember[]
@@ -85,6 +94,7 @@ model User {
   playLogEntries        PlayLogPlayer[]
 
   @@index([bggUsername])
+  @@index([managedGroupId])
   @@map("users")
 }
 
@@ -187,6 +197,7 @@ model Group {
   sessions      Session[]
   sessionSeries SessionSeries[]
   playLogs      PlayLog[]
+  managedUsers  User[]          @relation("ManagedGroup")
 
   @@index([createdBy])
   @@map("groups")

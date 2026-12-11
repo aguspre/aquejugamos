@@ -34,3 +34,25 @@ export const updateMemberRoleSchema = z.object({
 export type CreateGroupInput = z.infer<typeof createGroupSchema>;
 export type JoinGroupInput = z.infer<typeof joinGroupSchema>;
 export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
+
+const managedDisplayNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Ingresá un nombre')
+  .max(40, 'El nombre es demasiado largo');
+
+export const createManagedMemberSchema = z.object({
+  displayName: managedDisplayNameSchema,
+});
+
+export const updateManagedMemberSchema = z
+  .object({
+    displayName: managedDisplayNameSchema.optional(),
+    archived: z.boolean().optional(),
+  })
+  .refine((v) => v.displayName !== undefined || v.archived !== undefined, {
+    message: 'No hay cambios para aplicar',
+  });
+
+export type CreateManagedMemberInput = z.infer<typeof createManagedMemberSchema>;
+export type UpdateManagedMemberInput = z.infer<typeof updateManagedMemberSchema>;

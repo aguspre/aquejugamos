@@ -94,8 +94,8 @@ export function GroupSwitcher({ variant }: GroupSwitcherProps) {
             </span>
             {isAuthenticated && activeGroup ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-forest-50 px-2 py-0.5 text-[10px] font-bold text-forest-700 num-tabular">
-                {activeGroup.members.length}{" "}
-                {activeGroup.members.length === 1 ? "miembro" : "amigos"}
+                {activeGroup.members.filter((m) => !m.archived).length}{" "}
+                {activeGroup.members.filter((m) => !m.archived).length === 1 ? "miembro" : "amigos"}
               </span>
             ) : !isAuthenticated ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-canvas-deep px-2 py-0.5 text-[10px] font-bold text-ink-muted">
@@ -126,7 +126,7 @@ export function GroupSwitcher({ variant }: GroupSwitcherProps) {
           {isAuthenticated && activeGroup && (
             <div className="mt-2">
               <OwnerAvatarStack
-                owners={activeGroup.members.map((m) => m.user)}
+                owners={activeGroup.members.filter((m) => !m.archived).map((m) => m.user)}
                 maxVisible={5}
                 size="sm"
                 showNames={false}
@@ -243,8 +243,8 @@ export function GroupSwitcher({ variant }: GroupSwitcherProps) {
                             {group.name}
                           </p>
                           <p className="text-[11px] text-ink-subtle num-tabular">
-                            {group.members.length}{" "}
-                            {group.members.length === 1
+                            {group.members.filter((m) => !m.archived).length}{" "}
+                            {group.members.filter((m) => !m.archived).length === 1
                               ? "miembro"
                               : "miembros"}{" "}
                             · {group.inviteCode}

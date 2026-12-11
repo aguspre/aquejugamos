@@ -376,6 +376,22 @@ export const groupsApi = {
       body: { role },
     }),
 
+  createManagedMember: (groupId: string, displayName: string) =>
+    apiRequest<{ group: ApiGroup; member: ApiGroup['members'][number] }>(
+      `/api/groups/${groupId}/managed-members`,
+      { method: 'POST', body: { displayName } },
+    ),
+
+  updateManagedMember: (
+    groupId: string,
+    userId: string,
+    patch: { displayName?: string; archived?: boolean },
+  ) =>
+    apiRequest<{ group: ApiGroup }>(
+      `/api/groups/${groupId}/managed-members/${userId}`,
+      { method: 'PATCH', body: patch },
+    ),
+
   removeMember: (groupId: string, userId: string) =>
     apiRequest<{ groupDeleted: boolean; group?: ApiGroup }>(
       `/api/groups/${groupId}/members/${userId}`,

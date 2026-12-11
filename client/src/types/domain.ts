@@ -37,12 +37,18 @@ export interface UserSummary {
   accentColor: string;
   /** Solo en listas de dueños: idioma de la copia de ese dueño para el juego. */
   language?: string;
+  /** Perfil sin cuenta (sin login) administrado dentro de un grupo. */
+  isManaged?: boolean;
 }
 
 export interface GroupMember {
   user: UserSummary;
   role: GroupRole;
   joinedAt: string;
+  /** Miembro sin cuenta (no usa la app). */
+  isManaged?: boolean;
+  /** Solo miembros sin cuenta: oculto en listas, se conserva en el historial. */
+  archived?: boolean;
 }
 
 export interface Group {
