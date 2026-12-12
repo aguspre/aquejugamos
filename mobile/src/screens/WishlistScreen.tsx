@@ -12,7 +12,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Page } from '@/components/layout/Page';
 import { LibrarySectionNav } from '@/components/library/LibrarySectionNav';
@@ -23,6 +23,8 @@ import { Toast, useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/auth';
 import { ApiError } from '@/core/api/client';
 import { wishlistApi } from '@/core/api/endpoints';
+import { onOutboxSynced } from '@/lib/offline/outbox';
+import { loadWishlist, removeWishlistItem } from '@/lib/offline/wishlist';
 import { useAppState } from '@/core/context/AppStateContext';
 import type { WishlistItem } from '@/core/types/domain';
 import { formatPrice, wishlistPriorityMeta } from '@/core/utils/sale';
@@ -73,15 +75,21 @@ export function WishlistScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  // Solo vale la respuesta del último pedido, y ninguna pedida antes de un cambio local.
+  const loadSeqRef = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     setLoadError(null);
     try {
-      const { items: data } = await wishlistApi.list();
-      setItems(data);
+      await loadWishlist((data) => {
+        if (seq !== loadSeqRef.current) return;
+        setItems(data);
+        setLoading(false);
+      });
     } catch (err) {
-      setLoadError(err instanceof ApiError ? err.message : 'No pudimos cargar tu wishlist.');
+      if (seq === loadSeqRef.current) setLoadError(err instanceof ApiError ? err.message : 'No pudimos cargar tu wishlist.');
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
   }, []);
 
@@ -90,12 +98,22 @@ export function WishlistScreen() {
     void load();
   }, [isAuthenticated, backendUser, load]);
 
+  // Al mandarse los cambios hechos sin conexión, se recarga con lo que guardó el servidor.
+  useEffect(
+    () =>
+      onOutboxSynced((ops) => {
+        if (ops.some((op) => op.kind.startsWith('wishlist.'))) void load();
+      }),
+    [load],
+  );
+
   const existingBggIds = useMemo(
     () => new Set(items.flatMap((item) => (item.game ? [item.game.bggId] : []))),
     [items],
   );
 
   const handleSaved = (saved: WishlistItem, created: boolean) => {
+    loadSeqRef.current += 1;
     setItems((prev) => {
       const next = created ? [saved, ...prev] : prev.map((it) => (it.id === saved.id ? saved : it));
       return [...next].sort((a, b) => a.priority - b.priority || b.createdAt.localeCompare(a.createdAt));
@@ -108,6 +126,7 @@ export function WishlistScreen() {
     setActionError(null);
     try {
       await wishlistApi.acquire(item.id);
+      loadSeqRef.current += 1;
       setItems((prev) => prev.filter((it) => it.id !== item.id));
       void ensureLibraryLoaded(true);
       toast.show({ text: `¡Bien ahí! "${item.title}" ya está en Mis juegos.` });
@@ -122,7 +141,8 @@ export function WishlistScreen() {
     setBusyId(item.id);
     setActionError(null);
     try {
-      await wishlistApi.remove(item.id);
+      await removeWishlistItem(item);
+      loadSeqRef.current += 1;
       setItems((prev) => prev.filter((it) => it.id !== item.id));
       setConfirmDeleteId(null);
     } catch (err) {

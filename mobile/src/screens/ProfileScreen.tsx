@@ -275,6 +275,18 @@ function describeOp(item: OutboxItem, gameName: (gameId: string) => string): str
         : `${gameName(op.gameId)}: cambios de la copia`;
     case 'library.remove':
       return `${gameName(op.gameId)}: quitar de la ludoteca`;
+    case 'playLog.update':
+      return `Editar partida de ${op.preview.gameName}`;
+    case 'playLog.remove':
+      return `Borrar partida de ${op.preview.gameName}`;
+    case 'session.rsvp':
+      return `${op.preview.sessionTitle}: ${op.rsvp === 'going' ? 'voy' : op.rsvp === 'maybe' ? 'tal vez' : 'no voy'}`;
+    case 'session.vote':
+      return `${op.preview.sessionTitle}: ${op.remove ? 'sacar voto a' : 'votar'} ${op.preview.gameName}`;
+    case 'wishlist.update':
+      return `Wishlist: editar ${op.preview.gameName}`;
+    case 'wishlist.remove':
+      return `Wishlist: quitar ${op.preview.gameName}`;
   }
 }
 

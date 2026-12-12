@@ -1,4 +1,5 @@
-import { CloudOff, RefreshCw } from 'lucide-react-native';
+import { router, usePathname } from 'expo-router';
+import { ChevronRight, CloudOff, RefreshCw } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useAuth } from '@/context/auth';
@@ -18,6 +19,7 @@ export function OfflineNotice() {
   const online = useIsOnline();
   const { items } = useOutbox();
   const [retrying, setRetrying] = useState(false);
+  const pathname = usePathname();
   const pending = items.filter((i) => i.status === 'pending').length;
   if (backendSyncStatus !== 'offline' && online && pending === 0) return null;
 
@@ -36,6 +38,12 @@ export function OfflineNotice() {
           {pending > 0 ? `${message ? ' ' : ''}${pending} ${pending === 1 ? 'cambio espera' : 'cambios esperan'} conexión para mandarse.` : ''}
         </Text>
       </View>
+      {pending > 0 && pathname !== '/perfil' ? (
+        <Press onPress={() => router.push('/perfil')} hitSlop={6} className="flex-row items-center gap-0.5 self-start">
+          <Text className="text-xs font-bold text-ochre-700">Ver cambios sin enviar</Text>
+          <Icon icon={ChevronRight} className="h-3.5 w-3.5 text-ochre-700" />
+        </Press>
+      ) : null}
       {online && backendSyncStatus === 'offline' ? (
         <Press
           disabled={retrying}

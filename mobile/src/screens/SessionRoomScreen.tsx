@@ -227,7 +227,10 @@ export function SessionRoomScreen() {
     if (copyTimer.current) clearTimeout(copyTimer.current);
   }, []);
 
-  const isAwaitingBackendSync = Boolean(isAuthenticated && (backendSyncStatus === 'idle' || backendSyncStatus === 'syncing'));
+  // Con la cuenta guardada en el celu no se espera al servidor: se muestra lo guardado y se actualiza.
+  const isAwaitingBackendSync = Boolean(
+    isAuthenticated && !backendUser && (backendSyncStatus === 'idle' || backendSyncStatus === 'syncing'),
+  );
   const canLoadRoom = Boolean(!isAwaitingBackendSync && backendUser !== null && isAuthenticated);
 
   const fetchRoomData = useCallback(
@@ -235,6 +238,10 @@ export function SessionRoomScreen() {
       if (!id || !canLoadRoom) return;
       const loadSeq = ++roomLoadSeqRef.current;
       const isStale = () => loadSeq !== roomLoadSeqRef.current;
+      // Si votó o cambió la asistencia mientras cargaba, lo de la pantalla es más nuevo.
+      const voteSeqAtStart = voteSeqRef.current;
+      const rsvpSeqAtStart = rsvpSeqRef.current;
+      const actedMeanwhile = () => voteSeqRef.current !== voteSeqAtStart || rsvpSeqRef.current !== rsvpSeqAtStart;
       setErrorMsg(null);
       try {
         const inviteToken = inviteTokenRef.current;
@@ -247,13 +254,29 @@ export function SessionRoomScreen() {
         } else {
           const cached = sessionsListRef.current.find((s) => s.id === id);
           const isFreshDetail = Boolean(cached?.isDetailLoaded && cached.detailLoadedAt && Date.now() - cached.detailLoadedAt < 15_000);
-          loadedSession = cached && isFreshDetail && !force ? cached : await loadSessionDetail(id);
+          loadedSession =
+            cached && isFreshDetail && !force
+              ? cached
+              : await loadSessionDetail(id, (stored) => {
+                  // Lo guardado en el celu aparece al instante; la respuesta nueva lo reemplaza.
+                  if (isStale() || lastConfirmedSessionRef.current) return;
+                  // Base para deshacer un voto o una asistencia si el servidor los rechaza.
+                  lastConfirmedSessionRef.current = stored;
+                  setSession(stored);
+                  setLoading(false);
+                });
         }
         if (isStale()) return;
+        if (actedMeanwhile() && !inviteToken) return;
         lastConfirmedSessionRef.current = loadedSession;
         setSession(loadedSession);
       } catch (err) {
         if (isStale()) return;
+        // Ya no existe o no hay acceso: "Juntada no encontrada" en lugar de la copia vieja.
+        if (err instanceof ApiError && (err.status === 404 || err.status === 403)) {
+          lastConfirmedSessionRef.current = null;
+          setSession(null);
+        }
         setErrorMsg(err instanceof ApiError ? err.message : 'No se pudo cargar la sala de la juntada.');
       } finally {
         if (!isStale()) setLoading(false);
@@ -325,7 +348,12 @@ export function SessionRoomScreen() {
       try {
         await rsvpQueueRef.current.catch(() => undefined);
         if (seq !== poolLoadSeqRef.current) return;
-        const pool = await loadSessionPool(sessionId);
+        const pool = await loadSessionPool(sessionId, (stored) => {
+          // El pool guardado se ve al instante mientras llega el nuevo.
+          if (seq !== poolLoadSeqRef.current) return;
+          setSessionPool(stored);
+          setPoolLoading(false);
+        });
         if (seq !== poolLoadSeqRef.current) return;
         setSessionPool(pool);
         setPoolLoadedForSignature(goingPoolSignature);
