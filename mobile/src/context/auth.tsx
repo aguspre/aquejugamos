@@ -2,6 +2,7 @@ import type { AuthUserResponse, BootstrapResponse } from '@aquejugamos/shared/ap
 import { ApiError, type UpdateProfileInput } from '@aquejugamos/shared/http';
 import { FirebaseError } from 'firebase/app';
 import {
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -14,7 +15,6 @@ import { AppState } from 'react-native';
 import { api } from '@/lib/api';
 import { firebaseAuth } from '@/lib/firebase';
 import { signInWithGoogle as googleSignIn, signOutFromGoogle } from '@/lib/google-signin';
-import { clearLibrary } from '@/lib/library';
 import { readCache, writeCache } from '@/lib/offline/cache';
 import { clearUserData } from '@/lib/offline/db';
 import { isNetworkError, onReconnect } from '@/lib/offline/network';
@@ -56,6 +56,8 @@ interface AuthContextValue {
   /** true mientras Firebase restaura la sesión guardada. */
   initializing: boolean;
   signIn: (email: string, password: string) => Promise<void>;
+  /** Crea la cuenta con email, como en la web (nombre de al menos 2 caracteres). */
+  signUp: (input: { email: string; password: string; displayName: string }) => Promise<void>;
   /** Login con Google nativo. Devuelve false si la persona canceló. */
   signInWithGoogle: () => Promise<boolean>;
   resetPassword: (email: string) => Promise<void>;
@@ -73,6 +75,10 @@ export function describeAuthError(error: unknown): string {
       case 'auth/wrong-password':
       case 'auth/user-not-found':
         return 'Email o contraseña incorrectos.';
+      case 'auth/email-already-in-use':
+        return 'Ya existe una cuenta con ese email. Probá iniciar sesión.';
+      case 'auth/weak-password':
+        return 'La contraseña debe tener al menos 6 caracteres.';
       case 'auth/invalid-email':
         return 'El formato del email no es válido.';
       case 'auth/too-many-requests':
@@ -153,7 +159,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setInitialBootstrap(null);
           setBackendSyncStatus('idle');
           setBackendSyncError(null);
-          clearLibrary();
           resetOutboxMemory();
           return;
         }
@@ -188,6 +193,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async (email: string, password: string) => {
     await signInWithEmailAndPassword(firebaseAuth, email.trim(), password);
   }, []);
+
+  const signUp = useCallback(
+    async ({ email, password, displayName }: { email: string; password: string; displayName: string }) => {
+      const trimmedName = displayName.trim();
+      const result = await createUserWithEmailAndPassword(firebaseAuth, email.trim(), password);
+      if (!trimmedName) return;
+      await firebaseUpdateProfile(result.user, { displayName: trimmedName }).catch(() => undefined);
+      // Como en la web: token nuevo con el nombre y otro bootstrap para que el backend lo tome.
+      await result.user.getIdToken(true).catch(() => undefined);
+      await syncWithBackend(result.user);
+      if (profileRef.current && profileRef.current.displayName !== trimmedName) {
+        await api.auth
+          .updateProfile({ displayName: trimmedName })
+          .then((res) => setProfile(res.user))
+          .catch(() => undefined);
+      }
+    },
+    [syncWithBackend],
+  );
 
   const signInWithGoogle = useCallback(() => googleSignIn(), []);
 
@@ -248,6 +272,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updateAccountProfile,
       initializing,
       signIn,
+      signUp,
       signInWithGoogle,
       resetPassword,
       signOut,
@@ -264,6 +289,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshBackendSync,
       updateAccountProfile,
       signIn,
+      signUp,
       signInWithGoogle,
       resetPassword,
       signOut,

@@ -75,6 +75,46 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     plugins: [
       'expo-router',
+      'expo-web-browser',
+      [
+        // Mismas fuentes que la web. En Android se agrupan por familia y peso
+        // (font-sans + font-bold → PlusJakartaSans 700); en iOS se usan por nombre de archivo.
+        'expo-font',
+        {
+          android: {
+            fonts: [
+              {
+                fontFamily: 'PlusJakartaSans',
+                fontDefinitions: [
+                  { path: './assets/fonts/PlusJakartaSans_400Regular.ttf', weight: 400 },
+                  { path: './assets/fonts/PlusJakartaSans_500Medium.ttf', weight: 500 },
+                  { path: './assets/fonts/PlusJakartaSans_600SemiBold.ttf', weight: 600 },
+                  { path: './assets/fonts/PlusJakartaSans_700Bold.ttf', weight: 700 },
+                  { path: './assets/fonts/PlusJakartaSans_800ExtraBold.ttf', weight: 800 },
+                ],
+              },
+              {
+                fontFamily: 'Fraunces',
+                fontDefinitions: [
+                  { path: './assets/fonts/Fraunces_600SemiBold.ttf', weight: 600 },
+                  { path: './assets/fonts/Fraunces_700Bold.ttf', weight: 700 },
+                ],
+              },
+            ],
+          },
+          ios: {
+            fonts: [
+              './assets/fonts/PlusJakartaSans_400Regular.ttf',
+              './assets/fonts/PlusJakartaSans_500Medium.ttf',
+              './assets/fonts/PlusJakartaSans_600SemiBold.ttf',
+              './assets/fonts/PlusJakartaSans_700Bold.ttf',
+              './assets/fonts/PlusJakartaSans_800ExtraBold.ttf',
+              './assets/fonts/Fraunces_600SemiBold.ttf',
+              './assets/fonts/Fraunces_700Bold.ttf',
+            ],
+          },
+        },
+      ],
       [
         'expo-splash-screen',
         {
