@@ -9,6 +9,7 @@
 @theme {
   --font-sans: 'PlusJakartaSans';
   --font-display: 'Fraunces';
+  --font-mono: 'monospace';
 
   --radius-xl: 10px;
   --radius-2xl: 12px;

@@ -6,6 +6,7 @@ interface IconProps {
   /** Mismas clases que en la web: h-4 w-4 text-forest-600… */
   className?: string;
   strokeWidth?: number;
+  /** 'currentColor' rellena con el mismo color del trazo (fill-* de la web). */
   fill?: string;
 }
 
@@ -20,12 +21,13 @@ export function Icon({ icon: LucideComponent, className = 'h-4 w-4', strokeWidth
     transform?: unknown;
   };
   const size = typeof style.width === 'number' ? style.width : typeof style.height === 'number' ? style.height : 16;
+  const color = style.color ?? (typeof ink === 'string' ? ink : '#1F2421');
   return (
     <LucideComponent
       size={size}
-      color={style.color ?? (typeof ink === 'string' ? ink : '#1F2421')}
+      color={color}
       strokeWidth={strokeWidth}
-      fill={fill ?? 'none'}
+      fill={fill === 'currentColor' ? color : (fill ?? 'none')}
       style={style.opacity !== undefined || style.transform ? ({ opacity: style.opacity, transform: style.transform } as never) : undefined}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
