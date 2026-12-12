@@ -12,10 +12,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { describeAuthError, useAuth } from '@/context/auth';
+import { API_URL } from '@/lib/config';
+import { isGoogleSignInAvailable } from '@/lib/google-signin';
 import { usePalette } from '@/lib/theme';
 
 export default function LoginScreen() {
-  const { signIn, resetPassword } = useAuth();
+  const { signIn, signInWithGoogle, resetPassword } = useAuth();
   const c = usePalette();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -33,6 +35,19 @@ export default function LoginScreen() {
     setMessage(null);
     try {
       await signIn(email, password);
+    } catch (error) {
+      setMessage({ text: describeAuthError(error), error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onGoogle = async () => {
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await signInWithGoogle();
     } catch (error) {
       setMessage({ text: describeAuthError(error), error: true });
     } finally {
@@ -70,6 +85,21 @@ export default function LoginScreen() {
           <Text style={[styles.subtitle, { color: c.muted }]}>
             Entrá con la misma cuenta que usás en la web.
           </Text>
+
+          {isGoogleSignInAvailable() ? (
+            <>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: busy, busy }}
+                disabled={busy}
+                onPress={onGoogle}
+                style={[styles.button, styles.google, { borderColor: c.border, backgroundColor: c.surface, opacity: busy ? 0.7 : 1 }]}
+              >
+                <Text style={[styles.buttonText, { color: c.text }]}>Entrar con Google</Text>
+              </Pressable>
+              <Text style={[styles.or, { color: c.muted }]}>o con email</Text>
+            </>
+          ) : null}
 
           <TextInput
             style={inputStyle}
@@ -128,6 +158,10 @@ export default function LoginScreen() {
           <Pressable accessibilityRole="button" disabled={busy} onPress={onReset} style={styles.link}>
             <Text style={{ color: c.muted }}>Olvidé mi contraseña</Text>
           </Pressable>
+
+          <Text style={[styles.server, { color: API_URL ? c.muted : c.danger }]}>
+            {API_URL ? `Servidor: ${API_URL}` : 'Esta versión no tiene configurada la dirección del servidor.'}
+          </Text>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -143,4 +177,7 @@ const styles = StyleSheet.create({
   button: { borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 4 },
   buttonText: { fontSize: 16, fontWeight: '700' },
   link: { alignItems: 'center', paddingVertical: 8 },
+  google: { borderWidth: 1 },
+  or: { textAlign: 'center' },
+  server: { fontSize: 12, textAlign: 'center', marginTop: 8 },
 });

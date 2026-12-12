@@ -1,7 +1,13 @@
 import Constants from 'expo-constants';
 
-/** URL del backend (EXPO_PUBLIC_API_URL), sin barra final. */
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
+/**
+ * URL base del backend (EXPO_PUBLIC_API_URL), sin barra final ni "/api" final:
+ * las rutas del cliente ya empiezan con /api.
+ */
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '')
+  .trim()
+  .replace(/\/+$/, '')
+  .replace(/\/api$/i, '');
 
 /** Id del proyecto de EAS, necesario para pedir el token de push. */
 export const EAS_PROJECT_ID: string | undefined =

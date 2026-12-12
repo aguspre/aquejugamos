@@ -12,6 +12,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 import { api } from '@/lib/api';
 import { firebaseAuth } from '@/lib/firebase';
+import { signInWithGoogle as googleSignIn, signOutFromGoogle } from '@/lib/google-signin';
 import { clearLibrary } from '@/lib/library';
 import { fetchWithCache, writeCache } from '@/lib/offline/cache';
 import { clearUserData } from '@/lib/offline/db';
@@ -27,6 +28,8 @@ interface AuthContextValue {
   /** true mientras Firebase restaura la sesión guardada. */
   initializing: boolean;
   signIn: (email: string, password: string) => Promise<void>;
+  /** Login con Google nativo. Devuelve false si la persona canceló. */
+  signInWithGoogle: () => Promise<boolean>;
   resetPassword: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
   /** Guarda cambios del perfil en el backend y actualiza `profile` con la respuesta. */
@@ -120,6 +123,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signInWithEmailAndPassword(firebaseAuth, email.trim(), password);
   }, []);
 
+  const signInWithGoogle = useCallback(() => googleSignIn(), []);
+
   const resetPassword = useCallback(async (email: string) => {
     await sendPasswordResetEmail(firebaseAuth, email.trim());
   }, []);
@@ -131,6 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Primero se cierra la sesión, así ninguna escritura en curso vuelve a guardar datos de esta cuenta.
     const uid = firebaseAuth.currentUser?.uid;
     await firebaseSignOut(firebaseAuth);
+    void signOutFromGoogle();
     resetOutboxMemory();
     if (uid) await clearUserData(uid).catch(() => undefined);
   }, []);
@@ -142,8 +148,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ firebaseUser, profile, initializing, signIn, resetPassword, signOut, updateProfile }),
-    [firebaseUser, profile, initializing, signIn, resetPassword, signOut, updateProfile],
+    () => ({ firebaseUser, profile, initializing, signIn, signInWithGoogle, resetPassword, signOut, updateProfile }),
+    [firebaseUser, profile, initializing, signIn, signInWithGoogle, resetPassword, signOut, updateProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
