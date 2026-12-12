@@ -37,8 +37,19 @@ function GameCardBase({ game, status, personalRating, owners, language, targetPl
   const visibleMechanics = game.mechanics.slice(0, 2);
   const extraMechanics = game.mechanics.length - visibleMechanics.length;
 
-  const body = (
-    <>
+  // Con botones adentro, la tarjeta entera no puede ser un botón: el lector de pantalla
+  // agruparía todo y no llegaría a ellos. Ahí solo la portada y el título abren el detalle.
+  const split = Boolean(onSelect && (headerAction || actionSlot));
+  const tap = (children: ReactNode, className?: string) =>
+    split && onSelect ? (
+      <Press onPress={() => onSelect(game)} accessibilityLabel={`Ver detalle de ${game.name}`} className={className}>
+        {children}
+      </Press>
+    ) : (
+      <View className={className}>{children}</View>
+    );
+
+  const cover = (
       <View className="relative aspect-[16/10] w-full overflow-hidden bg-canvas-subtle">
         <Image
           source={{ uri: game.imageUrl || game.thumbnailUrl }}
@@ -73,10 +84,15 @@ function GameCardBase({ game, status, personalRating, owners, language, targetPl
           </View>
         ) : null}
       </View>
+  );
 
+  const body = (
+    <>
+      {tap(cover)}
       <View className="flex-1 gap-3 p-4">
         <View className="flex-row items-start justify-between gap-2">
-          <View className="min-w-0 flex-1">
+          {tap(
+            <>
             <View className="flex-row flex-wrap items-center gap-1.5">
               <Text className="shrink text-[15px] font-bold leading-snug text-ink">{game.name}</Text>
               <LanguageBadge language={language} owners={owners} />
@@ -87,7 +103,9 @@ function GameCardBase({ game, status, personalRating, owners, language, targetPl
                 <Text className="text-xs font-semibold text-forest-600">{`  · Tu nota ${personalRating.toFixed(1)}`}</Text>
               ) : null}
             </Text>
-          </View>
+            </>,
+            'min-w-0 flex-1',
+          )}
           {headerAction ? <View className="shrink-0">{headerAction}</View> : null}
         </View>
 
@@ -126,7 +144,7 @@ function GameCardBase({ game, status, personalRating, owners, language, targetPl
   );
 
   const cardClass = 'overflow-hidden rounded-card border border-border bg-surface shadow-sm';
-  if (onSelect) {
+  if (onSelect && !split) {
     return (
       <Press onPress={() => onSelect(game)} accessibilityLabel={game.name} className={cardClass}>
         {body}

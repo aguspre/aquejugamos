@@ -26,6 +26,7 @@ export function GroupSwitcher() {
     <>
       <Press
         onPress={() => setOpen(true)}
+        hitSlop={6}
         accessibilityLabel={`Grupo activo: ${activeGroup?.name ?? 'ninguno'}. Cambiar de grupo`}
         className="min-h-8 max-w-[190px] flex-row items-center gap-1.5 rounded-full border border-border bg-surface/90 px-2.5 py-1"
       >

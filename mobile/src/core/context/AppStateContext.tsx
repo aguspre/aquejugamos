@@ -14,7 +14,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { randomUUID } from "expo-crypto";
 import { ApiError } from "../api/client";
 import { fetchWithCache } from "@/lib/offline/cache";
-import { isOnline } from "@/lib/offline/network";
+import { isNetworkError, isOnline } from "@/lib/offline/network";
 import {
   getOutboxItems,
   onOutboxSynced,
@@ -1917,25 +1917,35 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           isWinner: p.isWinner,
         })),
       };
-      if (!isOnline() || hasPendingOutbox()) {
-        const game = allGames.find((g) => g.id === input.gameId);
-        await runOrQueue({
-          kind: "playLog.create",
-          input: payload,
-          preview: {
-            gameName: game?.name ?? "Juego",
-            thumbnailUrl: game?.thumbnailUrl ?? game?.imageUrl ?? null,
-            groupName: groups.find((g) => g.id === resolvedGroupId)?.name ?? null,
-            players: input.players.map((p) => ({
-              displayName: p.user.displayName,
-              score: p.score ?? null,
-              isWinner: p.isWinner,
-            })),
-          },
-        });
-        throw new QueuedOfflineError();
+      // Encola sin red, con otros cambios pendientes o si el pedido falla por la red
+      // (señal débil, timeout): el id lo genera el celu, así que reintentar no duplica.
+      const queue = async (): Promise<never> => {
+          const game = allGames.find((g) => g.id === input.gameId);
+          await runOrQueue({
+            kind: "playLog.create",
+            input: payload,
+            preview: {
+              gameName: game?.name ?? "Juego",
+              thumbnailUrl: game?.thumbnailUrl ?? game?.imageUrl ?? null,
+              groupName: groups.find((g) => g.id === resolvedGroupId)?.name ?? null,
+              players: input.players.map((p) => ({
+                displayName: p.user.displayName,
+                score: p.score ?? null,
+                isWinner: p.isWinner,
+              })),
+            },
+          });
+          throw new QueuedOfflineError();
+      };
+      if (!isOnline() || hasPendingOutbox()) await queue();
+      let created: Awaited<ReturnType<typeof playLogsApi.create>>;
+      try {
+        created = await playLogsApi.create(payload);
+      } catch (error) {
+        if (isNetworkError(error)) await queue();
+        throw error;
       }
-      const { playLog } = await playLogsApi.create(payload);
+      const { playLog } = created;
       const mapped = mapPlayLog(playLog);
       if (authEpochRef.current !== epoch) return mapped;
       setPlayLogs((prev) => [mapped, ...prev]);

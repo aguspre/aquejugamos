@@ -2,7 +2,7 @@ import '../global.css';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { Dices } from 'lucide-react-native';
+import { CloudOff, Dices, RefreshCw } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,8 @@ import { registerForPush } from '@/lib/push';
 import { loadThemePreference } from '@/lib/theme-preference';
 import { useNotificationNavigation } from '@/lib/useNotificationNavigation';
 import { Icon } from '@/ui/icon';
+import { Press } from '@/ui/press';
+import { Spinner } from '@/ui/spinner';
 import { Text } from '@/ui/text';
 
 void SplashScreen.preventAutoHideAsync();
@@ -55,8 +57,50 @@ function BrandSplash({ visible }: { visible: boolean }) {
   );
 }
 
+/**
+ * La cuenta no se pudo cargar (primer ingreso sin red, o el servidor falló) y no hay
+ * copia en el celu: sin esto las pantallas quedarían cargando para siempre.
+ */
+function AccountUnavailable() {
+  const { backendSyncError, backendSyncStatus, refreshBackendSync, signOut } = useAuth();
+  const retrying = backendSyncStatus === 'syncing';
+  return (
+    <View style={StyleSheet.absoluteFill} className="items-center justify-center gap-4 bg-canvas px-8">
+      <Icon icon={CloudOff} className="h-10 w-10 text-ink-subtle" />
+      <View className="items-center gap-1">
+        <Text className="text-center font-display text-2xl font-semibold text-ink">No pudimos cargar tu cuenta</Text>
+        <Text className="text-center text-sm text-ink-muted">
+          {backendSyncError ?? 'Revisá tu conexión e intentá de nuevo.'}
+        </Text>
+      </View>
+      <Press
+        onPress={() => void refreshBackendSync()}
+        disabled={retrying}
+        accessibilityState={{ busy: retrying }}
+        className="min-h-11 flex-row items-center gap-2 rounded-xl bg-fill-forest px-5"
+      >
+        {retrying ? <Spinner className="h-4 w-4 text-white" /> : <Icon icon={RefreshCw} className="h-4 w-4 text-white" />}
+        <Text className="text-sm font-bold text-white">Reintentar</Text>
+      </Press>
+      <Press onPress={() => void signOut()} className="min-h-11 justify-center px-4">
+        <Text className="text-sm font-semibold text-ink-muted">Cerrar sesión</Text>
+      </Press>
+    </View>
+  );
+}
+
+/** Muestra el aviso solo después de un intento fallido (no durante el primer "syncing"). */
+function AccountGate() {
+  const { backendSyncStatus } = useAuth();
+  const [failedOnce, setFailedOnce] = useState(false);
+  useEffect(() => {
+    if (backendSyncStatus === 'offline') setFailedOnce(true);
+  }, [backendSyncStatus]);
+  return failedOnce || backendSyncStatus === 'offline' ? <AccountUnavailable /> : null;
+}
+
 function RootNavigator() {
-  const { firebaseUser, initializing } = useAuth();
+  const { firebaseUser, initializing, profile, backendSyncStatus } = useAuth();
   const { theme } = useUniwind();
   const canvas = useCSSVariable('--color-canvas');
   const surface = useCSSVariable('--color-surface');
@@ -100,6 +144,9 @@ function RootNavigator() {
         </Stack.Protected>
       </Stack>
       {signedIn ? <LogPlaySheet /> : null}
+      {signedIn && !profile && (backendSyncStatus === 'offline' || backendSyncStatus === 'syncing') && !initializing ? (
+        <AccountGate />
+      ) : null}
       <BrandSplash visible={initializing || !minElapsed} />
     </>
   );

@@ -104,6 +104,7 @@ export function FilterChipBar({
           <Press
             onPress={() => onChange({ ...value, query: '' })}
             accessibilityLabel="Borrar búsqueda"
+            hitSlop={8}
             className="absolute right-2 h-7 w-7 items-center justify-center rounded-lg"
           >
             <Icon icon={X} className="h-4 w-4 text-ink-subtle" />

@@ -1,7 +1,9 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
+import { setFlashNotice, useFlashNotice } from '@/lib/flashNotice';
 import {
   ArrowLeft,
+  RefreshCw,
   Ban,
   CalendarDays,
   Check,
@@ -159,7 +161,7 @@ function ProposalNote({ note }: { note: string }) {
 }
 
 export function SessionRoomScreen() {
-  const params = useLocalSearchParams<{ id: string; invite?: string; notice?: string }>();
+  const params = useLocalSearchParams<{ id: string; invite?: string }>();
   const id = params.id;
   const { isAuthenticated, backendUser, backendSyncStatus } = useAuth();
   const {
@@ -260,12 +262,7 @@ export function SessionRoomScreen() {
     [id, canLoadRoom, joinSessionByToken, loadSessionDetail],
   );
 
-  useEffect(() => {
-    if (params.notice) {
-      setActionNotice(params.notice);
-      router.setParams({ notice: undefined });
-    }
-  }, [params.notice]);
+  useFlashNotice(`session:${id}`, setActionNotice);
 
   useEffect(() => {
     currentRoomIdRef.current = id;
@@ -365,6 +362,15 @@ export function SessionRoomScreen() {
       <Page>
         <View className="items-center gap-3 rounded-2xl border border-border bg-surface p-8">
           <Text className="text-center font-display text-2xl font-semibold text-ink">{errorMsg ?? 'Juntada no encontrada'}</Text>
+          {errorMsg ? (
+            <Press
+              onPress={() => void fetchRoomData(true)}
+              className="min-h-11 flex-row items-center gap-1.5 rounded-xl bg-fill-forest px-4"
+            >
+              <Icon icon={RefreshCw} className="h-4 w-4 text-white" />
+              <Text className="text-sm font-bold text-white">Reintentar</Text>
+            </Press>
+          ) : null}
           <Press onPress={() => router.navigate('/')} className="flex-row items-center gap-1.5">
             <Icon icon={ArrowLeft} className="h-4 w-4 text-forest-600" />
             <Text className="text-sm font-bold text-forest-600">Volver a Juntadas</Text>
@@ -494,7 +500,8 @@ export function SessionRoomScreen() {
   };
 
   const goToSession = (nextId: string, notice?: string) => {
-    router.replace({ pathname: '/juntada/[id]', params: notice ? { id: nextId, notice } : { id: nextId } });
+    if (notice) setFlashNotice(`session:${nextId}`, notice);
+    router.replace({ pathname: '/juntada/[id]', params: { id: nextId } });
   };
 
   const handleConfirmAdvanceSeries = async () => {
@@ -662,11 +669,8 @@ export function SessionRoomScreen() {
           void fetchRoomData(true).finally(() => setRefreshing(false));
         }}
       >
-        <View className="flex-row flex-wrap items-center justify-between gap-2">
-          <Press onPress={() => (router.canGoBack() ? router.back() : router.navigate('/'))} className="min-h-9 flex-row items-center gap-1.5">
-            <Icon icon={ArrowLeft} className="h-4 w-4 text-ink-muted" />
-            <Text className="text-xs font-bold text-ink-muted">Volver a Juntadas</Text>
-          </Press>
+        {/* "Volver a Juntadas" lo hace la flecha del header nativo. */}
+        <View className="flex-row flex-wrap items-center justify-end gap-2">
           <View className="flex-row flex-wrap items-center gap-2">
             {isAuthenticated && (!isClosed || Boolean(session.series)) ? (
               <Press
@@ -738,7 +742,7 @@ export function SessionRoomScreen() {
               <Icon icon={Check} className="h-4 w-4 text-forest-600" />
               <Text className="flex-1 text-xs font-semibold text-forest-800">{actionNotice}</Text>
             </View>
-            <Press onPress={() => setActionNotice(null)} accessibilityLabel="Cerrar aviso" className="h-8 w-8 items-center justify-center rounded-lg">
+            <Press onPress={() => setActionNotice(null)} accessibilityLabel="Cerrar aviso" hitSlop={8} className="h-8 w-8 items-center justify-center rounded-lg">
               <Icon icon={X} className="h-4 w-4 text-forest-700" />
             </Press>
           </View>
@@ -1712,7 +1716,8 @@ export function SessionRoomScreen() {
         onDeleteSession={async (target) => {
           await drainOptimisticQueues();
           await deleteSession(target.id);
-          router.replace({ pathname: '/', params: { notice: `Se eliminó la juntada “${target.title}”.` } });
+          setFlashNotice('hub', `Se eliminó la juntada “${target.title}”.`);
+          router.replace('/');
         }}
       />
     </View>

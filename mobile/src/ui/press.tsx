@@ -11,11 +11,11 @@ type PressProps = Omit<PressableProps, 'className'> & {
 /**
  * Equivale a <button> de la web. Al tocar baja un poco la opacidad (en lugar del hover).
  */
-export function Press({ className, haptic, onPress, disabled, ...props }: PressProps) {
+export function Press({ className, haptic, onPress, disabled, accessibilityState, ...props }: PressProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: Boolean(disabled) }}
+      accessibilityState={{ ...accessibilityState, disabled: Boolean(disabled) || Boolean(accessibilityState?.disabled) }}
       disabled={disabled}
       onPress={(event) => {
         if (haptic) void Haptics.selectionAsync().catch(() => undefined);

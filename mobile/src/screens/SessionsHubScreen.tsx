@@ -1,5 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
+import { useFlashNotice } from '@/lib/flashNotice';
 import {
   ArrowRight,
   CalendarDays,
@@ -83,7 +84,6 @@ export function SessionsHubScreen() {
   const { isAuthenticated } = useAuth();
   const { currentUser, isBootstrapping, activeGroup, sessions, createSession, updateSession, cancelSession, deleteSession, refreshAll } =
     useAppState();
-  const params = useLocalSearchParams<{ notice?: string }>();
   const [createOpen, setCreateOpen] = useState(false);
   const [editingSession, setEditingSession] = useState<GameSession | null>(null);
   const [managingDeleteSession, setManagingDeleteSession] = useState<GameSession | null>(null);
@@ -96,12 +96,7 @@ export function SessionsHubScreen() {
     if (copyTimer.current) clearTimeout(copyTimer.current);
   }, []);
 
-  useEffect(() => {
-    if (params.notice) {
-      setHubNotice(params.notice);
-      router.setParams({ notice: undefined });
-    }
-  }, [params.notice]);
+  useFlashNotice('hub', setHubNotice);
 
   const activeGroupSessionsCount = activeGroup ? sessions.filter((s) => s.groupId === activeGroup.id).length : 0;
   const directSessionsCount = sessions.filter((s) => s.groupId === null).length;
@@ -197,7 +192,7 @@ export function SessionsHubScreen() {
               <Icon icon={Check} className="h-4 w-4 text-forest-600" />
               <Text className="flex-1 text-xs font-semibold text-forest-700">{hubNotice}</Text>
             </View>
-            <Press onPress={() => setHubNotice(null)} accessibilityLabel="Cerrar aviso" className="h-8 w-8 items-center justify-center rounded-lg">
+            <Press onPress={() => setHubNotice(null)} accessibilityLabel="Cerrar aviso" hitSlop={8} className="h-8 w-8 items-center justify-center rounded-lg">
               <Icon icon={X} className="h-4 w-4 text-forest-700" />
             </Press>
           </View>
