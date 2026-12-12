@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { ApiError } from '@/core/api/client';
 import { wishlistApi, type BggSearchResult, type WishlistItemInput } from '@/core/api/endpoints';
+import { updateWishlistItem } from '@/lib/offline/wishlist';
 import type { StoreLinkPreview, WishlistItem, WishlistPriority } from '@/core/types/domain';
 import { CURRENCY_OPTIONS, WISHLIST_PRIORITY_OPTIONS, cleanStoreTitleForSearch, formatPrice, parsePriceInput } from '@/core/utils/sale';
 import { cx, splitTextClasses } from '@/ui/cx';
@@ -184,8 +185,8 @@ export function WishlistItemSheet({ open, item, existingBggIds, onClose, onSaved
     setSaving(true);
     setError(null);
     try {
-      const result = isEdit ? await wishlistApi.update(item.id, payload) : await wishlistApi.create(payload);
-      onSaved(result.item, !isEdit);
+      const saved = isEdit ? await updateWishlistItem(item, payload) : (await wishlistApi.create(payload)).item;
+      onSaved(saved, !isEdit);
       onClose();
     } catch (err) {
       fail(err, 'No se pudo guardar.');

@@ -21,7 +21,22 @@ export type OutboxOp =
    */
   | { kind: 'library.update'; gameId: string; status?: LibraryStatus; patch?: Record<string, unknown> }
   | { kind: 'library.remove'; gameId: string }
-  | { kind: 'playLog.create'; input: CreatePlayLogInput & { id: string; playedAt: string }; preview: PendingPlayPreview };
+  | { kind: 'playLog.create'; input: CreatePlayLogInput & { id: string; playedAt: string }; preview: PendingPlayPreview }
+  | { kind: 'playLog.update'; playLogId: string; input: CreatePlayLogInput; preview: PendingPlayPreview }
+  | { kind: 'playLog.remove'; playLogId: string; preview: { gameName: string } }
+  /** Asistencia a una juntada. Gana la última. */
+  | { kind: 'session.rsvp'; sessionId: string; rsvp: 'going' | 'maybe' | 'not_going'; preview: { sessionTitle: string } }
+  /** Voto (o sacar el voto) a una propuesta. Se mandan todos, en orden. */
+  | {
+      kind: 'session.vote';
+      sessionId: string;
+      proposalId: string;
+      remove: boolean;
+      rank: number;
+      preview: { sessionTitle: string; gameName: string };
+    }
+  | { kind: 'wishlist.update'; itemId: string; payload: Record<string, unknown>; preview: { gameName: string } }
+  | { kind: 'wishlist.remove'; itemId: string; preview: { gameName: string } };
 
 export interface OutboxItem {
   id: string;
@@ -61,9 +76,34 @@ function currentUserId(): string | null {
   return firebaseAuth.currentUser?.uid ?? null;
 }
 
-/** Los cambios de un mismo juego de la ludoteca se pisan: gana el último. */
+/**
+ * Cambios que se pisan entre sí (gana el último): los de un mismo juego de la
+ * ludoteca, la asistencia a una juntada y un mismo ítem de la wishlist.
+ * Los votos y las partidas no se pisan: se mandan todos, en orden.
+ */
 function targetOf(op: OutboxOp): string | null {
-  return op.kind === 'playLog.create' ? null : `library:${op.gameId}`;
+  switch (op.kind) {
+    case 'library.update':
+    case 'library.remove':
+      return `library:${op.gameId}`;
+    case 'session.rsvp':
+      return `rsvp:${op.sessionId}`;
+    case 'wishlist.update':
+    case 'wishlist.remove':
+      return `wishlist:${op.itemId}`;
+    default:
+      return null;
+  }
+}
+
+/** Un 404 al borrar significa que ya no estaba: el resultado es el mismo. */
+async function ignoreNotFound(run: () => Promise<unknown>): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return;
+    throw error;
+  }
 }
 
 function toItem(row: OutboxRow): OutboxItem {
@@ -119,9 +159,21 @@ async function dropSuperseded(op: OutboxOp): Promise<void> {
 }
 
 async function enqueue(op: OutboxOp): Promise<void> {
+  await ensureOutboxLoaded();
   const userId = currentUserId();
   if (!userId) throw new Error('No hay sesión iniciada.');
   const db = await getDb();
+  // Dos ediciones seguidas del mismo ítem de la wishlist se juntan: si no, la segunda
+  // (que solo trae lo que cambió esa vez) borraría lo de la primera.
+  if (op.kind === 'wishlist.update') {
+    const { itemId } = op;
+    const previous = items.find(
+      (i) => i.status === 'pending' && i.op.kind === 'wishlist.update' && i.op.itemId === itemId,
+    );
+    if (previous && previous.op.kind === 'wishlist.update') {
+      op = { ...op, payload: { ...previous.op.payload, ...op.payload } };
+    }
+  }
   const target = targetOf(op);
   await db.withTransactionAsync(async () => {
     if (target) {
@@ -164,6 +216,34 @@ async function execute(op: OutboxOp): Promise<void> {
     case 'playLog.create':
       await api.playLogs.create(op.input);
       return;
+    case 'playLog.update':
+      await api.request(`/api/play-logs/${encodeURIComponent(op.playLogId)}`, { method: 'PATCH', body: op.input });
+      return;
+    case 'playLog.remove':
+      await ignoreNotFound(() =>
+        api.request(`/api/play-logs/${encodeURIComponent(op.playLogId)}`, { method: 'DELETE' }),
+      );
+      return;
+    case 'session.rsvp':
+      await api.request(`/api/sessions/${encodeURIComponent(op.sessionId)}/rsvp`, {
+        method: 'PATCH',
+        body: { rsvp: op.rsvp },
+      });
+      return;
+    case 'session.vote': {
+      const path = `/api/sessions/${encodeURIComponent(op.sessionId)}/proposals/${encodeURIComponent(op.proposalId)}/vote`;
+      if (op.remove) await ignoreNotFound(() => api.request(path, { method: 'DELETE' }));
+      else await api.request(path, { method: 'POST', body: { rank: op.rank } });
+      return;
+    }
+    case 'wishlist.update':
+      await api.request(`/api/wishlist/${encodeURIComponent(op.itemId)}`, { method: 'PATCH', body: op.payload });
+      return;
+    case 'wishlist.remove':
+      await ignoreNotFound(() =>
+        api.request(`/api/wishlist/${encodeURIComponent(op.itemId)}`, { method: 'DELETE' }),
+      );
+      return;
   }
 }
 
@@ -173,6 +253,15 @@ function describeFailure(op: OutboxOp, error: unknown): string {
   }
   if (op.kind === 'library.update' && error instanceof ApiError && error.status === 404) {
     return 'El juego ya no estaba en tu ludoteca (lo sacaron desde otro dispositivo).';
+  }
+  if ((op.kind === 'session.rsvp' || op.kind === 'session.vote') && error instanceof ApiError && error.status === 404) {
+    return 'La juntada ya no existe o la propuesta se quitó.';
+  }
+  if (op.kind === 'playLog.update' && error instanceof ApiError && error.status === 404) {
+    return 'La partida ya no existe (la borraron desde otro dispositivo).';
+  }
+  if (op.kind === 'wishlist.update' && error instanceof ApiError && error.status === 404) {
+    return 'El juego ya no estaba en tu wishlist.';
   }
   return error instanceof Error ? error.message : 'No se pudo enviar.';
 }
@@ -211,7 +300,9 @@ export function flushOutbox(): Promise<void> {
           sent.push(item.op);
         } catch (error) {
           const message = describeFailure(item.op, error);
-          const serverError = error instanceof ApiError && error.status >= 500;
+          // Los 5xx y los 401 (sesión vencida) se reintentan, pero con tope: si no, un
+          // cambio trabado haría que todo lo nuevo se encole detrás de él para siempre.
+          const serverError = error instanceof ApiError && (error.status >= 500 || error.status === 401);
           if (isTransient(error) && !(serverError && item.attempts + 1 >= MAX_SERVER_ERRORS)) {
             await db.runAsync(
               'UPDATE outbox SET attempts = attempts + 1, last_error = ? WHERE id = ?',
@@ -263,6 +354,22 @@ export async function runOrQueue(op: OutboxOp): Promise<'sent' | 'queued'> {
   await enqueue(op);
   void flushOutbox();
   return 'queued';
+}
+
+/**
+ * Guarda el cambio en la cola sin intentar mandarlo (ya se sabe que no hay red o que
+ * el pedido falló por la red) y la manda en cuanto se pueda.
+ */
+export async function queueOffline(op: OutboxOp): Promise<void> {
+  await ensureOutboxLoaded();
+  await enqueue(op);
+  void flushOutbox();
+}
+
+/** ¿Hay que encolar en lugar de mandar? Sin red, o con cambios anteriores sin mandar (por el orden). */
+export async function shouldQueue(): Promise<boolean> {
+  await ensureOutboxLoaded();
+  return !isOnline() || items.some((i) => i.status === 'pending');
 }
 
 /** Vuelve a poner en la cola un cambio fallido. */

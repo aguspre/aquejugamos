@@ -123,6 +123,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (user: User) => {
       const run = ++syncRunRef.current;
       setBackendSyncStatus('syncing');
+      // Al abrir la app se muestra al instante la cuenta guardada en el celu y se
+      // actualiza por detrás con la del servidor.
+      if (!profileRef.current) {
+        const cached = await readCache<BootstrapResponse>('bootstrap');
+        if (syncRunRef.current !== run || firebaseAuth.currentUser?.uid !== user.uid) return;
+        if (cached && !profileRef.current) applyBootstrap(cached);
+      }
       try {
         const res = await api.auth.bootstrap();
         if (syncRunRef.current !== run || firebaseAuth.currentUser?.uid !== user.uid) return;
