@@ -1,0 +1,145 @@
+@import 'tailwindcss';
+@import 'uniwind';
+
+/*
+ * Mismos tokens que la web (client/src/styles/theme.css), así las pantallas usan
+ * las mismas clases. Las fuentes se registran como familias nativas en
+ * app.config.ts (expo-font), con un archivo por peso.
+ */
+@theme {
+  --font-sans: 'PlusJakartaSans';
+  --font-display: 'Fraunces';
+
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 14px;
+  --radius-card: 12px;
+  --radius-control: 10px;
+
+  /* Colores: los valores reales salen de los temas claro/oscuro de abajo. */
+  --color-canvas: #FAF8F4;
+  --color-canvas-subtle: #F3EFE8;
+  --color-canvas-deep: #EAE4D9;
+  --color-surface: #FFFFFF;
+  --color-sidebar: #FDFBF7;
+  --color-border: #E7E1D7;
+  --color-border-strong: #D4CBBF;
+  --color-ink: #1F2421;
+  --color-ink-muted: #5C615B;
+  --color-ink-subtle: #858A82;
+  --color-forest-50: #F0F6F3;
+  --color-forest-100: #DCECE4;
+  --color-forest-200: #B9D9C9;
+  --color-forest-500: #2C6E54;
+  --color-forest-600: #1E4D3B;
+  --color-forest-700: #163A2C;
+  --color-forest-900: #0E261D;
+  --color-terracotta-50: #FDF3EE;
+  --color-terracotta-100: #FAE1D4;
+  --color-terracotta-200: #F3C1A7;
+  --color-terracotta-500: #C85A32;
+  --color-terracotta-600: #AD4925;
+  --color-terracotta-700: #8D391B;
+  --color-ochre-50: #FDF7EA;
+  --color-ochre-100: #F9EACA;
+  --color-ochre-200: #F1D49A;
+  --color-ochre-500: #C98223;
+  --color-ochre-700: #8F5810;
+  --color-teal-50: #EDF6F8;
+  --color-teal-100: #D3E9EE;
+  --color-teal-700: #1D5B6E;
+  --color-fill-forest: #1E4D3B;
+  --color-fill-forest-strong: #163A2C;
+  --color-fill-deep: #0E261D;
+  --color-fill-ink: #1F2421;
+  --color-fill-terracotta: #C85A32;
+  --color-fill-ochre: #C98223;
+  --color-fill-teal: #1D5B6E;
+}
+
+@layer theme {
+  :root {
+    @variant light {
+      --color-canvas: #FAF8F4;
+      --color-canvas-subtle: #F3EFE8;
+      --color-canvas-deep: #EAE4D9;
+      --color-surface: #FFFFFF;
+      --color-sidebar: #FDFBF7;
+      --color-border: #E7E1D7;
+      --color-border-strong: #D4CBBF;
+      --color-ink: #1F2421;
+      --color-ink-muted: #5C615B;
+      --color-ink-subtle: #858A82;
+      --color-forest-50: #F0F6F3;
+      --color-forest-100: #DCECE4;
+      --color-forest-200: #B9D9C9;
+      --color-forest-500: #2C6E54;
+      --color-forest-600: #1E4D3B;
+      --color-forest-700: #163A2C;
+      --color-forest-900: #0E261D;
+      --color-terracotta-50: #FDF3EE;
+      --color-terracotta-100: #FAE1D4;
+      --color-terracotta-200: #F3C1A7;
+      --color-terracotta-500: #C85A32;
+      --color-terracotta-600: #AD4925;
+      --color-terracotta-700: #8D391B;
+      --color-ochre-50: #FDF7EA;
+      --color-ochre-100: #F9EACA;
+      --color-ochre-200: #F1D49A;
+      --color-ochre-500: #C98223;
+      --color-ochre-700: #8F5810;
+      --color-teal-50: #EDF6F8;
+      --color-teal-100: #D3E9EE;
+      --color-teal-700: #1D5B6E;
+      /* Rellenos de botones/chips con texto blanco (en oscuro no se invierten). */
+      --color-fill-forest: #1E4D3B;
+      --color-fill-forest-strong: #163A2C;
+      --color-fill-deep: #0E261D;
+      --color-fill-ink: #1F2421;
+      --color-fill-terracotta: #C85A32;
+      --color-fill-ochre: #C98223;
+      --color-fill-teal: #1D5B6E;
+    }
+
+    @variant dark {
+      --color-canvas: #121613;
+      --color-canvas-subtle: #1A1F1B;
+      --color-canvas-deep: #252B26;
+      --color-surface: #1B211D;
+      --color-sidebar: #161B17;
+      --color-border: #2C342E;
+      --color-border-strong: #3C463F;
+      --color-ink: #ECEAE3;
+      --color-ink-muted: #B5BBB2;
+      --color-ink-subtle: #8D948B;
+      --color-forest-50: #17271F;
+      --color-forest-100: #1F392C;
+      --color-forest-200: #2D5441;
+      --color-forest-500: #52A685;
+      --color-forest-600: #2F7C5F;
+      --color-forest-700: #8DCDB1;
+      --color-forest-900: #C6E8D8;
+      --color-terracotta-50: #2D1B14;
+      --color-terracotta-100: #43271B;
+      --color-terracotta-200: #6B3A25;
+      --color-terracotta-500: #E0734A;
+      --color-terracotta-600: #EE8A63;
+      --color-terracotta-700: #F4A585;
+      --color-ochre-50: #2B2212;
+      --color-ochre-100: #40321A;
+      --color-ochre-200: #5C4724;
+      --color-ochre-500: #D99A3D;
+      --color-ochre-700: #EBBB6E;
+      --color-teal-50: #14262C;
+      --color-teal-100: #1D3A44;
+      --color-teal-700: #86C4D6;
+      --color-fill-forest: #2F7C5F;
+      --color-fill-forest-strong: #266650;
+      --color-fill-deep: #0D1F17;
+      --color-fill-ink: #0B0E0C;
+      --color-fill-terracotta: #C0502B;
+      --color-fill-ochre: #A8661A;
+      --color-fill-teal: #2A6F84;
+    }
+  }
+}
