@@ -11,14 +11,17 @@ import {
   type ReactNode,
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { CreatePlayLogInput as PlayLogPayload } from "@aquejugamos/shared/http";
 import { randomUUID } from "expo-crypto";
-import { ApiError } from "../api/client";
-import { fetchWithCache } from "@/lib/offline/cache";
+import { ApiError, OFFLINE_ACTION_MESSAGE } from "../api/client";
+import { cachedThenFresh, deleteCache } from "@/lib/offline/cache";
 import { isNetworkError, isOnline } from "@/lib/offline/network";
 import {
   getOutboxItems,
   onOutboxSynced,
+  queueOffline,
   runOrQueue,
+  shouldQueue,
   type OutboxOp,
 } from "@/lib/offline/outbox";
 import {
@@ -225,8 +228,8 @@ interface AppStateContextValue {
     series: SessionSeriesSummary;
     activeSessionId: string | null;
   }>;
-  loadSessionDetail: (sessionId: string) => Promise<GameSession>;
-  loadSessionPool: (sessionId: string) => Promise<SessionGameItem[]>;
+  loadSessionDetail: (sessionId: string, onCached?: (session: GameSession) => void) => Promise<GameSession>;
+  loadSessionPool: (sessionId: string, onCached?: (items: SessionGameItem[]) => void) => Promise<SessionGameItem[]>;
   updateRsvp: (
     sessionId: string,
     userId: string,
@@ -303,6 +306,67 @@ export class QueuedOfflineError extends Error {
 
 function hasPendingOutbox(): boolean {
   return getOutboxItems().some((item) => item.status === "pending");
+}
+
+function pendingOps(): OutboxOp[] {
+  return getOutboxItems()
+    .filter((item) => item.status === "pending")
+    .map((item) => item.op);
+}
+
+/** La juntada guardada más la asistencia y los votos que todavía no se mandaron. */
+function applyPendingSessionOps(session: GameSession, user: UserSummary): GameSession {
+  let next = session;
+  for (const op of pendingOps()) {
+    if (op.kind === "session.rsvp" && op.sessionId === session.id) {
+      next = applyOptimisticRsvp(next, user, op.rsvp);
+    } else if (op.kind === "session.vote" && op.sessionId === session.id) {
+      next = applyOptimisticVote(next, op.proposalId, op.remove, op.rank);
+    }
+  }
+  return next;
+}
+
+/** Las partidas guardadas más las ediciones y borrados que todavía no se mandaron. */
+function applyPendingPlayLogOps(
+  logs: PlayLog[],
+  findUser: (id: string) => UserSummary | undefined,
+  findGame: (id: string | undefined) => Game | undefined,
+): PlayLog[] {
+  let next = logs;
+  for (const op of pendingOps()) {
+    if (op.kind === "playLog.remove") {
+      next = next.filter((l) => l.id !== op.playLogId);
+    } else if (op.kind === "playLog.update") {
+      next = next.map((l) =>
+        l.id === op.playLogId ? patchPlayLog(l, op.input, findUser, findGame) : l,
+      );
+    }
+  }
+  return next;
+}
+
+function patchPlayLog(
+  log: PlayLog,
+  input: PlayLogPayload,
+  findUser: (id: string) => UserSummary | undefined,
+  findGame: (id: string | undefined) => Game | undefined,
+): PlayLog {
+  return {
+    ...log,
+    game: findGame(input.gameId) ?? log.game,
+    playedAt: input.playedAt ?? log.playedAt,
+    durationMinutes: input.durationMinutes ?? log.durationMinutes,
+    notes: input.notes ?? undefined,
+    players: input.players.map((p) => {
+      const user = log.players.find((lp) => lp.user.id === p.userId)?.user ?? findUser(p.userId);
+      return {
+        user: user ?? { id: p.userId, displayName: "Jugador", initials: "?", accentColor: "#1E4D3B" },
+        score: p.score ?? undefined,
+        isWinner: Boolean(p.isWinner),
+      };
+    }),
+  };
 }
 
 /** La ludoteca guardada más los cambios que todavía no se mandaron. */
@@ -503,6 +567,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const playLogsSeqRef = useRef(0);
   const playLogsInFlightRef = useRef<Promise<void> | null>(null);
   const statsCacheByGroupRef = useRef(new Map<string, ApiGroupStats>());
+  // Copias guardadas en el celu, para mostrar algo al volver a un grupo mientras se actualiza.
+  const statsDiskByGroupRef = useRef(new Map<string, ApiGroupStats>());
   const statsSeqByGroupRef = useRef(new Map<string, number>());
   const statsInFlightByGroupRef = useRef(new Map<string, Promise<void>>());
 
@@ -515,8 +581,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  // Cuentan los cambios locales: una respuesta pedida antes de un cambio no lo pisa.
+  const libraryMutationsRef = useRef(0);
+  const playLogsMutationsRef = useRef(0);
+
   const commitLibrary = useCallback(
     (updater: (prev: LibraryGameItem[]) => LibraryGameItem[]) => {
+      libraryMutationsRef.current += 1;
       const next = updater(libraryRef.current);
       libraryRef.current = next;
       setLibrary(next);
@@ -599,16 +670,27 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         setIsLibraryLoading(true);
         setLibraryError(null);
         try {
-          const res = await fetchWithCache("library", () => libraryApi.list());
-          if (authEpochRef.current !== epoch || librarySeqRef.current !== seq) {
-            return;
-          }
-          const mapped = applyPendingLibraryOps(res.items.map(mapLibraryItem));
-          libraryRef.current = mapped;
-          setLibrary(mapped);
-          setLibraryCount(mapped.length);
-          libraryLoadedRef.current = true;
-          setIsLibraryLoaded(true);
+          // Lo guardado en el celu se muestra al instante y se actualiza por detrás.
+          const mutationsAtStart = libraryMutationsRef.current;
+          await cachedThenFresh(
+            "library",
+            () => libraryApi.list(),
+            (res, fromCache) => {
+              if (authEpochRef.current !== epoch || librarySeqRef.current !== seq) {
+                return;
+              }
+              // Hubo cambios locales mientras tanto: la respuesta (o la copia) ya está vieja.
+              if (libraryMutationsRef.current !== mutationsAtStart && (!fromCache || libraryLoadedRef.current)) {
+                return;
+              }
+              const mapped = applyPendingLibraryOps(res.items.map(mapLibraryItem));
+              libraryRef.current = mapped;
+              setLibrary(mapped);
+              setLibraryCount(mapped.length);
+              libraryLoadedRef.current = true;
+              setIsLibraryLoaded(true);
+            },
+          );
         } catch (err) {
           if (authEpochRef.current !== epoch || librarySeqRef.current !== seq) {
             return;
@@ -649,16 +731,32 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         setIsPlayLogsLoading(true);
         setPlayLogsError(null);
         try {
-          const res = await fetchWithCache("playLogs", () => playLogsApi.list());
-          if (
-            authEpochRef.current !== epoch ||
-            playLogsSeqRef.current !== seq
-          ) {
-            return;
-          }
-          setPlayLogs(res.playLogs.map(mapPlayLog));
-          playLogsLoadedRef.current = true;
-          setIsPlayLogsLoaded(true);
+          const mutationsAtStart = playLogsMutationsRef.current;
+          await cachedThenFresh(
+            "playLogs",
+            () => playLogsApi.list(),
+            (res, fromCache) => {
+              if (
+                authEpochRef.current !== epoch ||
+                playLogsSeqRef.current !== seq
+              ) {
+                return;
+              }
+              // Hubo cambios locales mientras tanto: la respuesta (o la copia) ya está vieja.
+              if (playLogsMutationsRef.current !== mutationsAtStart && (!fromCache || playLogsLoadedRef.current)) {
+                return;
+              }
+              setPlayLogs(
+                applyPendingPlayLogOps(
+                  res.playLogs.map(mapPlayLog),
+                  (id) => usersRef.current.find((u) => u.id === id),
+                  (id) => allGamesRef.current.find((g) => g.id === id),
+                ),
+              );
+              playLogsLoadedRef.current = true;
+              setIsPlayLogsLoaded(true);
+            },
+          );
         } catch (err) {
           if (
             authEpochRef.current !== epoch ||
@@ -703,9 +801,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       if (statsGroupIdRef.current !== groupId) {
         statsGroupIdRef.current = groupId;
         setGroupStatsGroupId(groupId);
-        setGroupStats(statsCacheByGroupRef.current.get(groupId) ?? null);
+        const shown =
+          statsCacheByGroupRef.current.get(groupId) ?? statsDiskByGroupRef.current.get(groupId) ?? null;
+        setGroupStats(shown);
         setGroupStatsError(null);
-        setIsGroupStatsLoading(statsInFlightByGroupRef.current.has(groupId));
+        setIsGroupStatsLoading(!shown && statsInFlightByGroupRef.current.has(groupId));
       }
 
       if (!force && statsCacheByGroupRef.current.has(groupId)) {
@@ -717,7 +817,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
       const existingTask = statsInFlightByGroupRef.current.get(groupId);
       if (!force && existingTask) {
-        setIsGroupStatsLoading(true);
+        // Si ya se ve la copia del celu, no se tapa con el esqueleto.
+        setIsGroupStatsLoading(!statsDiskByGroupRef.current.has(groupId));
         setGroupStatsError(null);
         return existingTask;
       }
@@ -732,20 +833,26 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           setGroupStatsError(null);
         }
         try {
-          const { stats } = await fetchWithCache(`groupStats:${groupId}`, () =>
-            playLogsApi.getGroupStats(groupId),
+          await cachedThenFresh(
+            `groupStats:${groupId}`,
+            () => playLogsApi.getGroupStats(groupId),
+            ({ stats }, fromCache) => {
+              if (
+                authEpochRef.current !== epoch ||
+                statsSeqByGroupRef.current.get(groupId) !== seq
+              ) {
+                return;
+              }
+              // La copia del celu no se toma como "ya cargado": se sigue pidiendo la nueva.
+              if (fromCache) statsDiskByGroupRef.current.set(groupId, stats);
+              else statsCacheByGroupRef.current.set(groupId, stats);
+              if (statsGroupIdRef.current === groupId) {
+                setGroupStats(stats);
+                setGroupStatsError(null);
+                if (fromCache) setIsGroupStatsLoading(false);
+              }
+            },
           );
-          if (
-            authEpochRef.current !== epoch ||
-            statsSeqByGroupRef.current.get(groupId) !== seq
-          ) {
-            return;
-          }
-          statsCacheByGroupRef.current.set(groupId, stats);
-          if (statsGroupIdRef.current === groupId) {
-            setGroupStats(stats);
-            setGroupStatsError(null);
-          }
         } catch (err) {
           if (
             authEpochRef.current !== epoch ||
@@ -769,6 +876,15 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
             statsInFlightByGroupRef.current.delete(groupId);
             if (statsGroupIdRef.current === groupId) {
               setIsGroupStatsLoading(false);
+              // Si al final no quedó nada para mostrar (ni nuevo ni guardado), que se vea un error con "Reintentar".
+              if (
+                !statsCacheByGroupRef.current.has(groupId) &&
+                !statsDiskByGroupRef.current.has(groupId)
+              ) {
+                setGroupStatsError((prev) => prev ?? "No pudimos cargar las estadísticas del grupo.");
+              } else if (!statsCacheByGroupRef.current.has(groupId)) {
+                setGroupStats(statsDiskByGroupRef.current.get(groupId)!);
+              }
             }
           }
         }
@@ -796,6 +912,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       playLogsLoadedRef.current = false;
       setIsPlayLogsLoaded(false);
       statsCacheByGroupRef.current.clear();
+      statsDiskByGroupRef.current.clear();
       setIsBootstrapping(false);
       return;
     }
@@ -871,6 +988,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       playLogsSeqRef.current += 1;
       playLogsInFlightRef.current = null;
       statsCacheByGroupRef.current.clear();
+      statsDiskByGroupRef.current.clear();
       statsInFlightByGroupRef.current.clear();
       statsGroupIdRef.current = null;
       setGroupStatsGroupId(null);
@@ -893,8 +1011,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (authLoading) return;
 
+    // Con una cuenta ya cargada (la guardada en el celu o la anterior) no se espera
+    // al servidor: se muestra y se actualiza cuando llega el bootstrap nuevo.
     if (
       isAuthenticated &&
+      !initialBootstrap &&
       (backendSyncStatus === "idle" || backendSyncStatus === "syncing")
     ) {
       setIsBootstrapping(true);
@@ -985,6 +1106,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }
     return Array.from(map.values());
   }, [library, sessions, playLogs]);
+  // Para usarlos dentro de callbacks sin volver a crearlos (p. ej. al recargar el historial).
+  const usersRef = useRef(users);
+  usersRef.current = users;
+  const allGamesRef = useRef(allGames);
+  allGamesRef.current = allGames;
 
   const lastBggSyncLabel = formatRelativeSync(backendUser?.lastBggSyncAt);
 
@@ -1169,6 +1295,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const { sync } = await bggApi.sync({ bggUsername, forceRefresh });
       if (authEpochRef.current !== epoch) return sync;
       statsCacheByGroupRef.current.clear();
+      statsDiskByGroupRef.current.clear();
       await Promise.all([ensureLibraryLoaded(true), refreshBackendSync()]);
       return sync;
     },
@@ -1195,6 +1322,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const mapped = mapLibraryItem(item);
       if (authEpochRef.current !== epoch) return mapped;
       statsCacheByGroupRef.current.clear();
+      statsDiskByGroupRef.current.clear();
 
       const exists = libraryRef.current.some((i) => i.id === mapped.id);
       commitLibrary((prev) =>
@@ -1257,6 +1385,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         await runOrQueue({ kind: "library.update", gameId, patch: body });
         if (authEpochRef.current === epoch && patch.status !== undefined) {
           statsCacheByGroupRef.current.clear();
+          statsDiskByGroupRef.current.clear();
         }
       } catch (err) {
         if (authEpochRef.current === epoch && previousItem) {
@@ -1281,6 +1410,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       commitLibrary((prev) => prev.filter((item) => item.id !== gameId));
       setLibraryCount((c) => Math.max(0, c - 1));
       statsCacheByGroupRef.current.clear();
+      statsDiskByGroupRef.current.clear();
 
       if (
         removedItem &&
@@ -1564,29 +1694,90 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   );
 
   const loadSessionDetail = useCallback(
-    async (sessionId: string): Promise<GameSession> => {
+    async (
+      sessionId: string,
+      /** Recibe al instante la juntada guardada en el celu, antes que la del servidor. */
+      onCached?: (session: GameSession) => void,
+    ): Promise<GameSession> => {
       ensureSessionAccess();
       const epoch = authEpochRef.current;
-      const { session } = await fetchWithCache(`session:${sessionId}`, () =>
-        sessionsApi.getDetail(sessionId),
+      let fresh: GameSession | null = null;
+      let fromDisk: GameSession | null = null;
+      // La copia del celu se muestra al instante (si no había detalle en memoria)
+      // y la del servidor la reemplaza cuando llega.
+      const alreadyLoaded = Boolean(
+        sessionsRef.current.find((s) => s.id === sessionId)?.isDetailLoaded,
       );
-      const mapped = mapSessionDetail(session);
-      if (authEpochRef.current === epoch) {
-        upsertSession(mapped);
+      try {
+        await cachedThenFresh(
+          `session:${sessionId}`,
+          () => sessionsApi.getDetail(sessionId),
+          ({ session }, fromCache) => {
+            if (authEpochRef.current !== epoch) return;
+            if (!fromCache) {
+              fresh = applyPendingSessionOps(mapSessionDetail(session), currentUser);
+              upsertSession(fresh);
+              return;
+            }
+            // La copia del celu nunca cuenta como recién cargada.
+            fromDisk = { ...mapSessionDetail(session), detailLoadedAt: 0 };
+            if (alreadyLoaded) return;
+            const shown = applyPendingSessionOps(fromDisk, currentUser);
+            upsertSession(shown);
+            onCached?.(shown);
+          },
+        );
+      } catch (err) {
+        // Ya no existe o no hay acceso: se saca de la lista y del celu.
+        if (
+          err instanceof ApiError &&
+          (err.status === 404 || err.status === 403) &&
+          authEpochRef.current === epoch
+        ) {
+          commitSessions((prev) => prev.filter((s) => s.id !== sessionId));
+          void deleteCache(`session:${sessionId}`);
+        }
+        throw err;
       }
-      return mapped;
+      if (fresh) return fresh;
+      if (authEpochRef.current !== epoch) {
+        throw new ApiError(401, "SESSION_CHANGED", "La sesión de usuario cambió.");
+      }
+      // No se pudo actualizar: lo que hay en memoria (puede tener votos recientes) gana
+      // sobre la copia del celu. Se recalculan los cambios pendientes al momento.
+      const inMemory = sessionsRef.current.find((s) => s.id === sessionId);
+      if (inMemory?.isDetailLoaded) return inMemory;
+      if (fromDisk) return applyPendingSessionOps(fromDisk, currentUser);
+      throw new ApiError(0, "NETWORK_ERROR", OFFLINE_ACTION_MESSAGE);
     },
-    [ensureSessionAccess, upsertSession],
+    [ensureSessionAccess, upsertSession, commitSessions, currentUser],
   );
 
   const loadSessionPool = useCallback(
-    async (sessionId: string): Promise<SessionGameItem[]> => {
+    async (
+      sessionId: string,
+      /** Recibe al instante el pool guardado en el celu, antes que el del servidor. */
+      onCached?: (items: SessionGameItem[]) => void,
+    ): Promise<SessionGameItem[]> => {
       ensureSessionAccess();
-      const { items } = await sessionsApi.getPool(sessionId, {
-        onlyCompatible: false,
-        includeExpansions: true,
-      });
-      return items.map(mapPoolGame);
+      const epoch = authEpochRef.current;
+      let latest: SessionGameItem[] | null = null;
+      await cachedThenFresh(
+        `pool:${sessionId}`,
+        () =>
+          sessionsApi.getPool(sessionId, {
+            onlyCompatible: false,
+            includeExpansions: true,
+          }),
+        ({ items }, fromCache) => {
+          latest = items.map(mapPoolGame);
+          if (fromCache) onCached?.(latest);
+        },
+      );
+      if (!latest || authEpochRef.current !== epoch) {
+        throw new ApiError(401, "SESSION_CHANGED", "La sesión de usuario cambió.");
+      }
+      return latest;
     },
     [ensureSessionAccess],
   );
@@ -1604,15 +1795,25 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const targetSession =
         currentSession ?? sessionsRef.current.find((s) => s.id === sessionId);
 
-      if (targetSession) {
-        const optimistic = applyOptimisticRsvp(
-          targetSession,
-          currentUser,
-          rsvp,
-        );
+      const optimistic = targetSession
+        ? applyOptimisticRsvp(targetSession, currentUser, rsvp)
+        : null;
+      if (optimistic) {
         upsertSession(optimistic);
         onOptimistic?.(optimistic);
       }
+
+      // Sin conexión queda en la cola y se ve como ya hecho.
+      const queue = async (): Promise<GameSession> => {
+        await queueOffline({
+          kind: "session.rsvp",
+          sessionId,
+          rsvp,
+          preview: { sessionTitle: targetSession?.title ?? "Juntada" },
+        });
+        return optimistic!;
+      };
+      if (optimistic && (await shouldQueue())) return queue();
 
       try {
         const { rsvpDelta } = await sessionsApi.updateRsvp(sessionId, rsvp);
@@ -1640,6 +1841,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         }
         return mapped;
       } catch (err) {
+        if (optimistic && isNetworkError(err) && authEpochRef.current === epoch) return queue();
         if (authEpochRef.current === epoch && targetSession) {
           upsertSession(targetSession);
         }
@@ -1802,16 +2004,30 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           )
         : Boolean(targetProposal?.userVoted);
 
-      if (targetSession) {
-        const optimistic = applyOptimisticVote(
-          targetSession,
-          proposalId,
-          shouldRemove,
-          rank,
-        );
+      const optimistic = targetSession
+        ? applyOptimisticVote(targetSession, proposalId, shouldRemove, rank)
+        : null;
+      if (optimistic) {
         upsertSession(optimistic);
         onOptimistic?.(optimistic);
       }
+
+      // Sin conexión el voto queda en la cola y se ve como ya hecho.
+      const queue = async (): Promise<GameSession> => {
+        await queueOffline({
+          kind: "session.vote",
+          sessionId,
+          proposalId,
+          remove: shouldRemove,
+          rank,
+          preview: {
+            sessionTitle: targetSession?.title ?? "Juntada",
+            gameName: targetProposal?.game.name ?? "un juego",
+          },
+        });
+        return optimistic!;
+      };
+      if (optimistic && (await shouldQueue())) return queue();
 
       try {
         const { votes } = shouldRemove
@@ -1844,6 +2060,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         }
         return mapped;
       } catch (err) {
+        if (optimistic && isNetworkError(err) && authEpochRef.current === epoch) return queue();
         if (authEpochRef.current === epoch && targetSession) {
           upsertSession(targetSession);
         }
@@ -1948,6 +2165,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const { playLog } = created;
       const mapped = mapPlayLog(playLog);
       if (authEpochRef.current !== epoch) return mapped;
+      playLogsMutationsRef.current += 1;
       setPlayLogs((prev) => [mapped, ...prev]);
 
       if (resolvedGroupId) {
@@ -1972,7 +2190,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     async (playLogId: string, input: UpdatePlayLogInput): Promise<PlayLog> => {
       ensureRegistered();
       const epoch = authEpochRef.current;
-      const { playLog } = await playLogsApi.update(playLogId, {
+      const payload: PlayLogPayload = {
         gameId: input.gameId,
         bggId: input.bggId,
         playedAt: input.playedAt,
@@ -1983,9 +2201,48 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           score: p.score ?? null,
           isWinner: p.isWinner,
         })),
-      });
-      const mapped = mapPlayLog(playLog);
+      };
+      const existing = playLogs.find((l) => l.id === playLogId);
+      // Sin conexión: se ve editada ya y el cambio queda en la cola.
+      const queue = async (): Promise<PlayLog> => {
+        const optimistic = patchPlayLog(
+          existing!,
+          payload,
+          (id) => users.find((u) => u.id === id),
+          (id) => allGames.find((g) => g.id === id),
+        );
+        await queueOffline({
+          kind: "playLog.update",
+          playLogId,
+          input: payload,
+          preview: {
+            gameName: optimistic.game.name,
+            thumbnailUrl: optimistic.game.thumbnailUrl || optimistic.game.imageUrl || null,
+            groupName: groups.find((g) => g.id === optimistic.groupId)?.name ?? null,
+            players: optimistic.players.map((p) => ({
+              displayName: p.user.displayName,
+              score: p.score ?? null,
+              isWinner: p.isWinner,
+            })),
+          },
+        });
+        playLogsMutationsRef.current += 1;
+        setPlayLogs((prev) => prev.map((l) => (l.id === playLogId ? optimistic : l)));
+        return optimistic;
+      };
+      // Un juego nuevo de BGG hay que importarlo en el servidor: eso sí necesita conexión.
+      const canQueue = Boolean(existing && (!input.bggId || input.gameId));
+      if (canQueue && (await shouldQueue())) return queue();
+      let updated: Awaited<ReturnType<typeof playLogsApi.update>>;
+      try {
+        updated = await playLogsApi.update(playLogId, payload);
+      } catch (err) {
+        if (canQueue && isNetworkError(err)) return queue();
+        throw err;
+      }
+      const mapped = mapPlayLog(updated.playLog);
       if (authEpochRef.current !== epoch) return mapped;
+      playLogsMutationsRef.current += 1;
       setPlayLogs((prev) => prev.map((l) => (l.id === playLogId ? mapped : l)));
 
       if (mapped.groupId) {
@@ -1996,7 +2253,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       }
       return mapped;
     },
-    [ensureRegistered, ensureGroupStatsLoaded],
+    [ensureRegistered, ensureGroupStatsLoaded, playLogs, users, allGames, groups],
   );
 
   const canManagePlayLog = useCallback(
@@ -2018,8 +2275,24 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       ensureRegistered();
       const epoch = authEpochRef.current;
       const targetLog = playLogs.find((l) => l.id === playLogId);
-      await playLogsApi.remove(playLogId);
+      const queue = () =>
+        queueOffline({
+          kind: "playLog.remove",
+          playLogId,
+          preview: { gameName: targetLog?.game.name ?? "un juego" },
+        });
+      if ((await shouldQueue())) {
+        await queue();
+      } else {
+        try {
+          await playLogsApi.remove(playLogId);
+        } catch (err) {
+          if (!isNetworkError(err)) throw err;
+          await queue();
+        }
+      }
       if (authEpochRef.current !== epoch) return;
+      playLogsMutationsRef.current += 1;
       setPlayLogs((prev) => prev.filter((l) => l.id !== playLogId));
 
       const gid = targetLog ? targetLog.groupId : (activeGroup?.id ?? null);
@@ -2060,13 +2333,21 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       onOutboxSynced((ops) => {
-        if (ops.some((op) => op.kind !== "playLog.create")) void ensureLibraryLoaded(true);
-        if (ops.some((op) => op.kind === "playLog.create")) {
+        if (ops.some((op) => op.kind.startsWith("library."))) void ensureLibraryLoaded(true);
+        if (ops.some((op) => op.kind.startsWith("playLog."))) {
           statsCacheByGroupRef.current.clear();
+          statsDiskByGroupRef.current.clear();
           void ensurePlayLogsLoaded(true);
         }
+        // Las juntadas tocadas se recargan con el resultado real del servidor.
+        const sessionIds = new Set(
+          ops.flatMap((op) =>
+            op.kind === "session.rsvp" || op.kind === "session.vote" ? [op.sessionId] : [],
+          ),
+        );
+        sessionIds.forEach((id) => void loadSessionDetail(id).catch(() => undefined));
       }),
-    [ensureLibraryLoaded, ensurePlayLogsLoaded],
+    [ensureLibraryLoaded, ensurePlayLogsLoaded, loadSessionDetail],
   );
 
   return (

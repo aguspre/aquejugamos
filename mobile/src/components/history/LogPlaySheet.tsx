@@ -11,7 +11,7 @@ import { groupsApi, type BggSearchResult } from '@/core/api/endpoints';
 import { mapGroupGame } from '@/core/api/mappers';
 import { QueuedOfflineError, useAppState } from '@/core/context/AppStateContext';
 import type { Game, PlayLogPlayer, UserSummary } from '@/core/types/domain';
-import { fetchWithCache } from '@/lib/offline/cache';
+import { cachedThenFresh } from '@/lib/offline/cache';
 import { cx } from '@/ui/cx';
 import { Icon } from '@/ui/icon';
 import { Image } from '@/ui/image';
@@ -151,10 +151,15 @@ export function LogPlaySheet() {
     setGroupGamesLoading(true);
     setGroupGamesError(null);
     // Con caché: sin conexión se puede registrar igual con la última ludoteca del grupo.
-    fetchWithCache(`groupGames:${effectiveGroupId}`, () => groupsApi.listGames(effectiveGroupId))
-      .then(({ games }) => {
-        if (!cancelled) setGroupGames(games.map(mapGroupGame));
-      })
+    cachedThenFresh(
+      `groupGames:${effectiveGroupId}`,
+      () => groupsApi.listGames(effectiveGroupId),
+      ({ games }) => {
+        if (cancelled) return;
+        setGroupGames(games.map(mapGroupGame));
+        setGroupGamesLoading(false);
+      },
+    )
       .catch((err: unknown) => {
         if (cancelled) return;
         setGroupGamesError(err instanceof ApiError ? err.message : 'No se pudo cargar la ludoteca del grupo');

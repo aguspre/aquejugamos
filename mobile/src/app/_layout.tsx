@@ -11,6 +11,7 @@ import { LogPlaySheet } from '@/components/history/LogPlaySheet';
 import { BggLogo } from '@/components/ui/BggBadge';
 import { AuthProvider, useAuth } from '@/context/auth';
 import { AppStateProvider } from '@/core/context/AppStateContext';
+import { OfflinePrefetch } from '@/lib/offline/OfflinePrefetch';
 import { registerForPush } from '@/lib/push';
 import { loadThemePreference } from '@/lib/theme-preference';
 import { useNotificationNavigation } from '@/lib/useNotificationNavigation';
@@ -144,6 +145,7 @@ function RootNavigator() {
         </Stack.Protected>
       </Stack>
       {signedIn ? <LogPlaySheet /> : null}
+      {signedIn ? <OfflinePrefetch /> : null}
       {signedIn && !profile && (backendSyncStatus === 'offline' || backendSyncStatus === 'syncing') && !initializing ? (
         <AccountGate />
       ) : null}
