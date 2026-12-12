@@ -1,7 +1,13 @@
 import Constants from 'expo-constants';
 
-/** URL del backend (EXPO_PUBLIC_API_URL), sin barra final. */
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
+/**
+ * URL base del backend (EXPO_PUBLIC_API_URL), sin barra final ni "/api" final:
+ * las rutas del cliente ya empiezan con /api.
+ */
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '')
+  .trim()
+  .replace(/\/+$/, '')
+  .replace(/\/api$/i, '');
 
 /** Id del proyecto de EAS, necesario para pedir el token de push. */
 export const EAS_PROJECT_ID: string | undefined =
@@ -17,3 +23,11 @@ export const FIREBASE_CONFIG = {
   messagingSenderId: '120748068937',
   appId: '1:120748068937:web:a95306c645a442c92e6f98',
 };
+
+/**
+ * URL pública de la web, para los links que se comparten (juntadas, wishlist,
+ * venta). Se puede pisar con EXPO_PUBLIC_WEB_URL.
+ */
+export const WEB_URL = (process.env.EXPO_PUBLIC_WEB_URL || 'https://aquejugamos-chi.vercel.app')
+  .trim()
+  .replace(/\/+$/, '');

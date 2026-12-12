@@ -15,7 +15,11 @@ export interface PendingPlayPreview {
 }
 
 export type OutboxOp =
-  | { kind: 'library.update'; gameId: string; status: LibraryStatus }
+  /**
+   * `patch` lleva todos los campos que cambian (estado, nota, venta…). Los cambios
+   * guardados por versiones anteriores solo traen `status`.
+   */
+  | { kind: 'library.update'; gameId: string; status?: LibraryStatus; patch?: Record<string, unknown> }
   | { kind: 'library.remove'; gameId: string }
   | { kind: 'playLog.create'; input: CreatePlayLogInput & { id: string; playedAt: string }; preview: PendingPlayPreview };
 
@@ -143,7 +147,10 @@ async function enqueue(op: OutboxOp): Promise<void> {
 async function execute(op: OutboxOp): Promise<void> {
   switch (op.kind) {
     case 'library.update':
-      await api.library.updateItem(op.gameId, { status: op.status });
+      await api.request(`/api/library/${encodeURIComponent(op.gameId)}`, {
+        method: 'PATCH',
+        body: op.patch ?? { status: op.status },
+      });
       return;
     case 'library.remove':
       try {
